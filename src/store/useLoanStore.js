@@ -9,17 +9,18 @@ function normalize(loan) {
   if (!loan) return loan;
   return {
     id: loan.id,
-    userId: loan.user_id,
-    bookId: loan.book_id,
+    userId: loan.userId ?? loan.user_id,
+    bookId: loan.bookId ?? loan.book_id,
     title: loan.title,
     author: loan.author,
-    cover: loan.cover_url || "",
+    cover: loan.cover ?? loan.cover_url ?? "",
     status: loan.status,
-    requestedAt: loan.requested_at,
-    borrowedAt: loan.borrowed_at,
-    dueDate: loan.due_date,
-    returnedAt: loan.returned_at,
+    requestedAt: loan.requestedAt ?? loan.requested_at,
+    borrowedAt: loan.borrowedAt ?? loan.borrowed_at,
+    dueDate: loan.dueDate ?? loan.due_date,
+    returnedAt: loan.returnedAt ?? loan.returned_at,
     fine: loan.fine,
+
   };
 }
 
