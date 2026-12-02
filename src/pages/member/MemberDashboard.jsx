@@ -45,7 +45,10 @@ export default function MemberDashboard() {
             fetchLoans({ user_id: user.id }),
             finesAPI.list(),
           ]);
-          setOutstandingFines(finesResult.data.outstanding_total || 0);
+          setOutstandingFines(
+            Number(finesResult.data.outstanding_total || 0) +
+            Number(finesResult.data.estimated_total || 0)
+          );
         }
       } catch (err) {
         setError(err.message || "Failed to load data.");
