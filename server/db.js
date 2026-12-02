@@ -65,6 +65,23 @@ CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL,
+  token_hash TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  used_at TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS fine_payments (
+  id SERIAL PRIMARY KEY,
+  loan_id INTEGER NOT NULL UNIQUE,
+  user_id INTEGER NOT NULL,
+  amount INTEGER NOT NULL,
+  paid_at TEXT NOT NULL
+);
 `;
 
 const SCHEMA_SQLITE = `
@@ -119,6 +136,23 @@ CREATE TABLE IF NOT EXISTS messages (
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  token_hash TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  used_at TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS fine_payments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  loan_id INTEGER NOT NULL UNIQUE,
+  user_id INTEGER NOT NULL,
+  amount INTEGER NOT NULL,
+  paid_at TEXT NOT NULL
 );
 `;
 

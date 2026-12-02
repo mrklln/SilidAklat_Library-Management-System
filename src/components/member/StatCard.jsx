@@ -2,6 +2,7 @@ const tones = {
   slate: { icon: "bg-slate-700 text-white", wave: "text-blue-100" },
   purple: { icon: "bg-indigo-500 text-white", wave: "text-indigo-100" },
   green: { icon: "bg-green-600 text-white", wave: "text-green-100" },
+  red: { icon: "bg-red-600 text-white", wave: "text-red-100" },
 };
 
 export default function StatCard({ Icon, value, label, tone = "slate" }) {

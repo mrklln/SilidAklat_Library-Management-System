@@ -1,6 +1,9 @@
 import bannerImg from "../../assets/member-hero.jpg";
 
-export default function WelcomeBanner({ name }) {
+export default function WelcomeBanner({ name, heading, subtitle }) {
+  const title = heading ?? (name ? `Welcome back, ${name}!` : "Welcome back!");
+  const text = subtitle ?? "Discover, read, and grow with our library.";
+
   return (
     <section className="relative isolate overflow-hidden rounded-2xl bg-slate-800 text-white shadow-sm">
       <img
@@ -12,10 +15,10 @@ export default function WelcomeBanner({ name }) {
 
       <div className="px-8 py-12 sm:py-14">
         <h1 className="text-3xl font-extrabold [text-shadow:0_2px_6px_rgba(0,0,0,0.6)] sm:text-4xl">
-          {name ? `Welcome back, ${name}!` : "Welcome back!"}
+          {title}
         </h1>
         <p className="mt-2 text-lg text-white/95 [text-shadow:0_1px_4px_rgba(0,0,0,0.6)]">
-          Discover, read, and grow with our library.
+          {text}
         </p>
       </div>
     </section>

@@ -9,3 +9,17 @@ services:
         value: production
       - key: DATABASE_URL
         sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: MAIL_FROM_NAME
+        value: Library Management System
+      - key: FRONTEND_URL
+        value: https://library-mangement-system-ivory.vercel.app
+      - key: RESET_TOKEN_TTL_MINUTES
+        value: "30"

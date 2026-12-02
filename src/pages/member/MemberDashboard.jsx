@@ -6,6 +6,7 @@ import StatCard from "../../components/member/StatCard";
 import LoansTable from "../../components/member/LoansTable";
 import DueReminderCard from "../../components/member/DueReminderCard";
 import RecommendedBooks from "../../components/member/RecommendedBooks";
+import { finesAPI } from "../../api";
 import { useAuthStore } from "../../store/useAuthStore";
 import { useBookStore, availableCopies } from "../../store/useBookStore";
 import { useLoanStore, displayStatus, daysOverdue } from "../../store/useLoanStore";
@@ -20,6 +21,7 @@ const quickActions = [
 const DAY = 86400000;
 const fmt = (d) =>
   d ? new Date(d).toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" }) : "";
+const peso = (n) => `₱${Number(n || 0).toLocaleString()}`;
 
 export default function MemberDashboard() {
   const user = useAuthStore((s) => s.user);
@@ -29,6 +31,7 @@ export default function MemberDashboard() {
   const fetchLoans = useLoanStore((s) => s.fetchLoans);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [outstandingFines, setOutstandingFines] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -37,7 +40,13 @@ export default function MemberDashboard() {
         setLoading(true);
         setError("");
         await fetchBooks();
-        if (user) await fetchLoans({ user_id: user.id });
+        if (user) {
+          const [, finesResult] = await Promise.all([
+            fetchLoans({ user_id: user.id }),
+            finesAPI.list(),
+          ]);
+          setOutstandingFines(finesResult.data.outstanding_total || 0);
+        }
       } catch (err) {
         setError(err.message || "Failed to load data.");
       } finally {
@@ -140,10 +149,11 @@ export default function MemberDashboard() {
 
       <div className="grid gap-5 xl:grid-cols-[1fr_22rem]">
         <div className="space-y-5">
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard Icon={BookOpen} value={stats.borrowed} label="Books Borrowed" tone="slate" />
             <StatCard Icon={CalendarDays} value={stats.active} label="Active Loans" tone="purple" />
             <StatCard Icon={Check} value={stats.available} label="Available Books" tone="green" />
+            <StatCard Icon={CreditCard} value={peso(outstandingFines)} label="Outstanding Fines" tone="red" />
           </div>
           <LoansTable loans={currentLoans} />
         </div>

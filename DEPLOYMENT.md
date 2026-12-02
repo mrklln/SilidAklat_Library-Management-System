@@ -8,6 +8,7 @@ Full-stack Library Management System built with **React 19 + Vite + Tailwind CSS
 |-------|------------|
 | Frontend | React 19, Vite, Tailwind CSS v4, Zustand, React Router DOM v7 |
 | Backend | Express.js, SQLite (sql.js), JWT authentication, bcryptjs |
+| Email | Brevo HTTPS API (password reset) |
 | Styling | Tailwind CSS v4, Lucide React icons |
 | Linting | Oxlint |
 
@@ -49,10 +50,24 @@ Server binds to `http://0.0.0.0:5000` — browse at **`http://localhost:5000`**
 > Get-Process -Name node -ErrorAction SilentlyContinue | Stop-Process -Force
 > ```
 
+### Step 2.5: Configure the local API (first time only)
+
+Copy `server/.env.example` to `server/.env` and set a long random `JWT_SECRET`.
+Leave `DATABASE_URL` unset so the API uses SQLite in offline mode. This file is gitignored.
+
+Password reset email is optional locally. Leave `BREVO_API_KEY` empty to disable it; the Forgot Password page will show "Email recovery is unavailable."
+
 ### Step 3: Start the Frontend (Terminal 2)
 
+For **offline / classroom** mode (proxies `/api` to `http://localhost:5000`):
+
 ```bash
-cd "C:\Users\Jampolitos\Downloads\Librar-Management-System"
+npm run dev:offline
+```
+
+For **online** mode (proxies `/api` to the Render API, or `VITE_API_PROXY` if set):
+
+```bash
 npm run dev
 ```
 
@@ -60,7 +75,7 @@ Frontend runs on **`http://localhost:5173`**
 
 ### Step 4: Open the App
 
-Visit **`http://localhost:5173`** in your browser.
+Visit **`http://localhost:5173`** in your browser. Admin login: `admin@library.com` / `admin123`.
 
 ---
 
@@ -92,11 +107,42 @@ The server binds to `0.0.0.0:5000`, so it's reachable from any device on the sam
 
 ## 💾 Database
 
-- **File:** `library.sqlite` (project root, created automatically on first server run)
-- **Persistence:** Data survives server restarts — does **not** auto-reset
+- **Offline mode:** `server/library.sqlite` (created automatically on first server run); used when `DATABASE_URL` is unset
+- **Online mode:** PostgreSQL/Supabase via `DATABASE_URL` — required on free hosts because their filesystem is temporary
+- **Persistence:** SQLite data survives server restarts and is gitignored
 - **Seed data:** 1 admin account + 12 sample books + default settings (14-day loan period, ₱5/day fine)
-- **Git:** `library.sqlite` is **not** gitignored — it can be committed so clones share identical seed data
-- **Reset:** Delete `library.sqlite` and restart the server to regenerate from seed
+- **Reset:** Delete `server/library.sqlite` and restart the server to regenerate from seed
+- **Host switching:** set `VITE_API_URL` when building the frontend if your API host changes; set `CORS_ORIGIN` on the backend to your frontend domain
+
+---
+
+## ✉️ Password Reset Email (Brevo)
+
+Forgot Password works for both admin and member accounts by emailing a single-use reset link. It uses Brevo's HTTPS API because Render's free tier blocks SMTP ports.
+
+### Setup
+
+1. Create a free account at [brevo.com](https://www.brevo.com/) (300 emails/day).
+2. Verify a sender email under **Senders, Domains & Dedicated IPs**.
+3. Create an API key under **SMTP & API → API Keys**.
+4. Add these environment variables to `server/.env` (local) and Render:
+
+```bash
+BREVO_API_KEY=your-brevo-api-key
+MAIL_FROM=your-verified-sender@example.com
+MAIL_FROM_NAME=Library Management System
+FRONTEND_URL=http://localhost:5173          # Vercel URL in production
+RESET_TOKEN_TTL_MINUTES=30
+```
+
+5. Restart the API. If `BREVO_API_KEY` is empty, Forgot Password returns a clear "unavailable" message.
+
+### Behavior
+
+- Links expire after `RESET_TOKEN_TTL_MINUTES` and can be used once.
+- Only a SHA-256 hash of each token is stored.
+- Responses are generic, so the app does not reveal whether an email is registered.
+- **Offline mode:** email recovery does not work without internet. The page shows "Email recovery is unavailable."
 
 ---
 
@@ -107,6 +153,9 @@ The server binds to `0.0.0.0:5000`, so it's reachable from any device on the sam
 | `GET` | `/api/health` | Health check | None |
 | `POST` | `/api/auth/register` | Register new member | None |
 | `POST` | `/api/auth/login` | Login (returns JWT token) | None |
+| `POST` | `/api/auth/forgot-password` | Email a password reset link | None |
+| `GET` | `/api/auth/reset-password/validate` | Check a reset token (`?token=`) | None |
+| `POST` | `/api/auth/reset-password` | Set a new password with a reset token | None |
 | `GET` | `/api/auth/me` | Verify token | Bearer |
 | `GET` | `/api/books` | List books (`?q=`, `?category=`, `?available_only=true`) | None |
 | `POST` | `/api/books` | Add a book | Admin |
@@ -141,7 +190,7 @@ Get-Process -Name node -ErrorAction SilentlyContinue | Stop-Process -Force
 
 | Route | Required Role | Who Can Access |
 |-------|--------------|----------------|
-| `/`, `/login`, `/register`, `/books`, `/about`, `/contact` | none | Everyone |
+| `/`, `/login`, `/register`, `/forgot-password`, `/reset-password`, `/books`, `/about`, `/contact` | none | Everyone |
 | `/member/*` | `member` | Members only |
 | `/admin/*` | `admin` | Admin only |
 
@@ -166,6 +215,16 @@ curl -X POST http://localhost:5000/api/auth/register \
   -H "Content-Type: application/json" \
   -d '{"name":"John Doe","email":"john@library.com","password":"member1234"}'
 
+# Request a password reset (requires Brevo env vars)
+curl -X POST http://localhost:5000/api/auth/forgot-password \
+  -H "Content-Type: application/json" \
+  -d '{"email":"john@library.com"}'
+
+# Reset the password using the token from the email
+curl -X POST http://localhost:5000/api/auth/reset-password \
+  -H "Content-Type: application/json" \
+  -d '{"token":"<TOKEN_FROM_EMAIL>","password":"newpassword123"}'
+
 # List all books
 curl http://localhost:5000/api/books
 
@@ -185,9 +244,10 @@ Librar-Management-System/
 ├── server/                 # Express + SQLite API
 │   ├── server.js           # Entry point
 │   ├── db.js               # SQLite schema, seed, query helpers
+│   ├── mail.js             # Brevo password-reset email sender
 │   ├── routes/             # auth, books, loans, users, reports, messages
 │   ├── middleware/         # JWT auth, role guard
-│   ├── .env                # PORT, JWT_SECRET, DB_PATH
+│   ├── .env                # PORT, JWT_SECRET, DB_PATH, Brevo settings
 │   └── package.json
 ├── src/
 │   ├── api/                # Axios service layer (client, auth, books, loans, users, reports, messages)
@@ -203,6 +263,8 @@ Librar-Management-System/
 │   │   ├── LandingPage.jsx
 │   │   ├── LoginPage.jsx
 │   │   ├── RegisterPage.jsx
+│   │   ├── ForgotPasswordPage.jsx
+│   │   ├── ResetPasswordPage.jsx
 │   │   ├── BrowseBooks.jsx
 │   │   ├── AboutPage.jsx
 │   │   ├── ContactPage.jsx
@@ -213,7 +275,9 @@ Librar-Management-System/
 │   ├── App.jsx
 │   ├── main.jsx
 │   └── index.css
-├── vite.config.js          # Vite + Tailwind + API proxy (/api → localhost:5000)
+├── vite.config.js          # Vite + Tailwind + env-driven /api proxy (offline: localhost:5000, online: Render)
+├── .env.offline            # Offline proxy target (VITE_API_PROXY)
+├── .env.example pattern: server/.env.example
 ├── vercel.json             # SPA fallback for deployment
 ├── .oxlintrc.json          # Lint rules
 ├── package.json
@@ -231,6 +295,8 @@ Librar-Management-System/
 | "Unauthorized" on `/member/profile` | You're logged in as admin. Admins use `/admin/profile`, members use `/member/profile` |
 | Can't access from other devices | Ensure host firewall allows port 5000, and use host's LAN IP (not `localhost`) |
 | Data resets on restart | `library.sqlite` persists automatically. Don't delete it unless you want a fresh start |
+| Forgot Password says email recovery is unavailable | Set `BREVO_API_KEY` and `MAIL_FROM` in `server/.env` (or Render), then restart the API |
+| Reset email never arrives | Check the Brevo sender is verified, the API key is valid, and the recipient address is correct |
 
 ---
 

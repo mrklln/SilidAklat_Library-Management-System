@@ -23,11 +23,15 @@ export function getAuthToken() {
 }
 
 const api = axios.create({
-  baseURL: "https://library-mangement-system-3eq2.onrender.com/api",
+  baseURL:
+    import.meta.env.VITE_API_URL ||
+    (import.meta.env.DEV
+      ? '/api'
+      : 'https://library-mangement-system-3eq2.onrender.com/api'),
   headers: {
-    "Content-Type": "application/json",
+    'Content-Type': 'application/json',
   },
-  timeout: 10000, // 10 second timeout
+  timeout: 10000,
 });
 
 api.interceptors.request.use((config) => {

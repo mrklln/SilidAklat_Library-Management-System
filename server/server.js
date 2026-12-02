@@ -11,6 +11,7 @@ import { initDB, save, usePostgres, queryOne, getDB } from "./db.js";
 import authRoutes from "./routes/auth.js";
 import bookRoutes from "./routes/books.js";
 import loanRoutes from "./routes/loans.js";
+import fineRoutes from "./routes/fines.js";
 import userRoutes from "./routes/users.js";
 import reportRoutes from "./routes/reports.js";
 import messageRoutes from "./routes/messages.js";
@@ -23,6 +24,10 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 
 const allowedOrigins = [
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+  "http://localhost:5174",
+  "http://127.0.0.1:5174",
   "https://library-mangement-system-ivory.vercel.app",
   "https://library-mangement-system-pqqowpwph-jimrie-parado.vercel.app",
   "https://library-mangement-system-3eq2.onrender.com",
@@ -46,6 +51,7 @@ app.use(express.json());
 app.use("/api/auth", authRoutes);
 app.use("/api/books", bookRoutes);
 app.use("/api/loans", loanRoutes);
+app.use("/api/fines", fineRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/reports", reportRoutes);
 app.use("/api/messages", messageRoutes);

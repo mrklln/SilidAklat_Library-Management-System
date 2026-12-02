@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
-import { BookOpen, Users, ClipboardList, Calendar, CreditCard, BarChart3 } from "lucide-react";
+import { BookOpen, Users, ClipboardList, Calendar, CreditCard } from "lucide-react";
 import { useAuthStore } from "../../store/useAuthStore";
 import { reportsAPI } from "../../api";
-import { useLoanStore } from "../../store/useLoanStore";
-import { useBookStore } from "../../store/useBookStore";
+import WelcomeBanner from "../../components/member/WelcomeBanner";
 
 const statCards = [
   { Icon: BookOpen, label: "Total Books", key: "total_books", tone: "slate" },
@@ -14,6 +13,7 @@ const statCards = [
 ];
 
 export default function AdminDashboard() {
+  const user = useAuthStore((s) => s.user);
   const [reports, setReports] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -34,10 +34,11 @@ export default function AdminDashboard() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">Admin Dashboard</h1>
-        <p className="text-slate-600">Manage the library catalog, members, and borrow requests.</p>
-      </div>
+      <WelcomeBanner
+        name={user?.name?.split(" ")[0]}
+        heading={`Welcome back${user?.name ? `, ${user.name.split(" ")[0]}` : ""}!`}
+        subtitle="Manage the library catalog, members, and borrow requests."
+      />
 
       <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-5">
         {statCards.map((card) => {

@@ -1,9 +1,10 @@
-import { Home, Library, BookMarked, User, BookOpen, Users, CheckCheck, ClipboardList, Settings } from "lucide-react";
+import { Home, Library, BookMarked, User, BookOpen, Users, CreditCard, ClipboardList, Settings } from "lucide-react";
 
 export const memberLinks = [
   { label: "Dashboard", to: "/member", Icon: Home, end: true },
   { label: "Browse Books", to: "/member/books", Icon: Library },
   { label: "My Borrowed Books", to: "/member/loans", Icon: BookMarked },
+  { label: "My Fines", to: "/member/fines", Icon: CreditCard },
   { label: "My Profile", to: "/member/profile", Icon: User },
 ];
 

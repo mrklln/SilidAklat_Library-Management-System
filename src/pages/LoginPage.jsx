@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { BookOpen, Mail, Lock, ArrowRight, UserPlus, Home } from "lucide-react";
 import AuthLayout from "../components/auth/AuthLayout";
 import InputField from "../components/auth/InputField";
@@ -7,7 +7,9 @@ import { useAuthStore } from "../store/useAuthStore";
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const login = useAuthStore((s) => s.login);
+  const successMessage = location.state?.message;
 
   const [form, setForm] = useState({ email: "", password: "", remember: false });
   const [error, setError] = useState("");
@@ -75,6 +77,12 @@ export default function LoginPage() {
       >
         <InputField Icon={Mail} type="email" name="email" placeholder="Email Address" value={form.email} onChange={handleChange} autoComplete="email"/>
         <InputField Icon={Lock} type="password" name="password" placeholder="Password" value={form.password} onChange={handleChange} autoComplete="current-password"/>
+
+        {successMessage && (
+          <p role="status" className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">
+            {successMessage}
+          </p>
+        )}
 
         {error && (
           <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">

@@ -58,6 +58,7 @@ router.patch("/me/password", authenticateToken, async (req, res) => {
 
   const password_hash = await hashPassword(next);
   await queryRun("UPDATE users SET password_hash = ? WHERE id = ?", [password_hash, userId]);
+  await queryRun("DELETE FROM password_reset_tokens WHERE user_id = ?", [userId]);
   res.json({ ok: true });
 });
 
