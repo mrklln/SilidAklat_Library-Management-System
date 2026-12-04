@@ -15,6 +15,7 @@ import fineRoutes from "./routes/fines.js";
 import userRoutes from "./routes/users.js";
 import reportRoutes from "./routes/reports.js";
 import messageRoutes from "./routes/messages.js";
+import settingsRoutes from "./routes/settings.js";
 
 process.on("unhandledRejection", (err) => {
   console.error("Unhandled rejection:", err);
@@ -55,6 +56,7 @@ app.use("/api/fines", fineRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/reports", reportRoutes);
 app.use("/api/messages", messageRoutes);
+app.use("/api/settings", settingsRoutes);
 
 app.get("/api/health", (req, res) => res.json({ status: "ok" }));
 

@@ -1,13 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Search, X, LogIn, UserPlus, ArrowRight } from "lucide-react";
 import PublicLayout from "../components/layout/PublicLayout";
 import PageBanner from "../components/layout/PageBanner";
 import BookCard from "../components/member/BookCard";
 import BookCover from "../components/common/BookCover";
+import { useModalA11y } from "../hooks/useModalA11y";
 import { useAuthStore } from "../store/useAuthStore";
 import { useBookStore, availableCopies } from "../store/useBookStore";
-import { useLoanStore } from "../store/useLoanStore";
 
 
 
@@ -61,17 +61,16 @@ function BookGridSkeleton() {
 
 
 function BookModal({ book, available, user, onClose }) {
-  useEffect(() => {
-    const onKey = (e) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  const dialogRef = useRef(null);
+  useModalA11y({ open: true, onClose, containerRef: dialogRef });
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4" onClick={onClose}>
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
+        aria-labelledby="public-book-title"
         className="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
@@ -88,7 +87,7 @@ function BookModal({ book, available, user, onClose }) {
 
           <div>
             <span className="rounded-full bg-indigo-100 px-3 py-1 text-xs font-semibold text-indigo-700">{book.category}</span>
-            <h2 className="mt-3 text-2xl font-extrabold text-slate-900">{book.title}</h2>
+            <h2 id="public-book-title" className="mt-3 text-2xl font-extrabold text-slate-900">{book.title}</h2>
             <p className="text-slate-600">by {book.author}</p>
             <p className="mt-2 text-sm text-slate-500">
               Published {book.year} · {available} of {book.copies} copies available
@@ -120,12 +119,11 @@ function BookModal({ book, available, user, onClose }) {
 
 export default function BrowseBooksPage() {
   const books = useBookStore((s) => s.books);
-  const loans = useLoanStore((s) => s.loans);
   const fetchBooks = useBookStore((s) => s.fetchBooks);
-  const fetchLoans = useLoanStore((s) => s.fetchLoans);
   const user = useAuthStore((s) => s.user);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -134,16 +132,17 @@ export default function BrowseBooksPage() {
         setLoading(true);
         setError("");
         await fetchBooks();
-        if (user) await fetchLoans({ user_id: user.id });
       } catch (err) {
-        setError(err.message || "Failed to load books.");
+        if (!cancelled) {
+          setError(err.response?.data?.message || err.message || "Failed to load books.");
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
     };
     loadData();
     return () => { cancelled = true; };
-  }, [fetchBooks, fetchLoans, user]);
+  }, [fetchBooks, reloadKey]);
 
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("All");
@@ -161,10 +160,10 @@ export default function BrowseBooksPage() {
       books
         .filter((b) => category === "All" || b.category === category)
         .filter((b) => !q || `${b.title} ${b.author} ${b.category}`.toLowerCase().includes(q))
-        .map((b) => ({ book: b, available: availableCopies(b, loans) }))
+        .map((b) => ({ book: b, available: availableCopies(b) }))
         .filter(({ available }) => !availableOnly || available > 0)
         .sort((a, b) => a.book.title.localeCompare(b.book.title)),
-    [books, loans, category, q, availableOnly]
+    [books, category, q, availableOnly]
   );
 
   if (loading) {
@@ -181,8 +180,8 @@ export default function BrowseBooksPage() {
         <div className="py-20 text-center">
           <p className="text-red-600">{error}</p>
           <button
-            onClick={() => { setLoading(true); window.location.reload(); }}
-            className="mt-4 rounded-xl bg-slate-800 px-4 py-2 text-white font-medium hover:bg-slate-900"
+            onClick={() => setReloadKey((key) => key + 1)}
+            className="mt-4 rounded-xl bg-slate-800 px-4 py-2 font-medium text-white hover:bg-slate-900"
           >
             Retry
           </button>
@@ -252,7 +251,7 @@ export default function BrowseBooksPage() {
       {selected && (
         <BookModal
           book={selected}
-          available={availableCopies(selected, loans)}
+          available={availableCopies(selected)}
           user={user}
           onClose={() => setSelected(null)}
         />

@@ -42,12 +42,17 @@ export const useBookStore = create((set) => ({
   },
 }));
 
-// Copies left = total copies minus requests that are Pending or Borrowed.
-export function availableCopies(book, loans) {
+// Prefer the server-calculated count; fall back to loaded loans when absent.
+export function availableCopies(book, loans = []) {
+  const serverAvailable = Number(book?.available);
+  if (Number.isFinite(serverAvailable)) {
+    return Math.max(serverAvailable, 0);
+  }
+
   const taken = loans.filter(
     (l) => String(l.bookId) === String(book.id) && ["Pending", "Borrowed"].includes(l.status)
   ).length;
-  return Math.max(book.copies - taken, 0);
+  return Math.max((book?.copies ?? 0) - taken, 0);
 }
 
 // Placeholder cover colors until real cover images exist.

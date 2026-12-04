@@ -32,34 +32,62 @@ export default function MemberDashboard() {
   const fetchLoans = useLoanStore((s) => s.fetchLoans);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [warning, setWarning] = useState("");
   const [outstandingFines, setOutstandingFines] = useState(0);
+  const [now, setNow] = useState(0);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
+
     const loadData = async () => {
-      try {
-        setLoading(true);
-        setError("");
-        await fetchBooks();
-        if (user) {
-          const [, finesResult] = await Promise.all([
-            fetchLoans({ user_id: user.id }),
-            finesAPI.list(),
-          ]);
-          setOutstandingFines(
-            Number(finesResult.data.outstanding_total || 0) +
-            Number(finesResult.data.estimated_total || 0)
-          );
-        }
-      } catch (err) {
-        setError(err.message || "Failed to load data.");
-      } finally {
-        if (!cancelled) setLoading(false);
+      setLoading(true);
+      setError("");
+      setWarning("");
+      setNow(Date.now());
+
+      const tasks = [
+        { label: "the book catalog", promise: fetchBooks() },
+        {
+          label: "your loans",
+          promise: user ? fetchLoans({ user_id: user.id }) : Promise.resolve(),
+        },
+        {
+          label: "your fines",
+          promise: user ? finesAPI.list() : Promise.resolve({ data: {} }),
+        },
+      ];
+
+      const results = await Promise.allSettled(tasks.map((task) => task.promise));
+      if (cancelled) return;
+
+      const failures = tasks
+        .filter((_, index) => results[index].status === "rejected")
+        .map((task) => task.label);
+
+      if (failures.length === tasks.length) {
+        setError("Failed to load your dashboard.");
+      } else if (failures.length > 0) {
+        setWarning(`Some data could not be loaded: ${failures.join(", ")}.`);
       }
+
+      const finesResult = results[2];
+      if (finesResult.status === "fulfilled") {
+        const finesData = finesResult.value?.data || {};
+        setOutstandingFines(
+          Number(finesData.outstanding_total || 0) +
+            Number(finesData.estimated_total || 0)
+        );
+      }
+
+      setLoading(false);
     };
+
     loadData();
-    return () => { cancelled = true; };
-  }, [fetchBooks, fetchLoans, user]);
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchBooks, fetchLoans, user, reloadKey]);
 
   const myLoans = useMemo(
     () => allLoans.filter((l) => l.userId === user?.id),
@@ -70,9 +98,9 @@ export default function MemberDashboard() {
     () => ({
       borrowed: myLoans.filter((l) => ["Borrowed", "Returned"].includes(l.status)).length,
       active: myLoans.filter((l) => l.status === "Borrowed").length,
-      available: books.filter((b) => availableCopies(b, allLoans) > 0).length,
+      available: books.filter((b) => availableCopies(b) > 0).length,
     }),
-    [myLoans, books, allLoans]
+    [myLoans, books]
   );
 
   const currentLoans = useMemo(
@@ -97,7 +125,7 @@ export default function MemberDashboard() {
   const reminder = useMemo(() => {
     const soon = myLoans
       .filter((l) => l.status === "Borrowed" && l.dueDate)
-      .filter((l) => new Date(l.dueDate).getTime() - Date.now() <= 3 * DAY)
+      .filter((l) => new Date(l.dueDate).getTime() - now <= 3 * DAY)
       .sort((a, b) => new Date(a.dueDate) - new Date(b.dueDate));
 
     if (soon.length === 0) return null;
@@ -105,20 +133,20 @@ export default function MemberDashboard() {
       count: soon.length,
       title: soon[0].title,
       due: fmt(soon[0].dueDate),
-      overdue: daysOverdue(soon[0]) > 0,
+      overdue: daysOverdue(soon[0], now) > 0,
     };
-  }, [myLoans]);
+  }, [myLoans, now]);
 
   const recommended = useMemo(() => {
     const held = new Set(
       myLoans.filter((l) => ["Pending", "Borrowed"].includes(l.status)).map((l) => String(l.bookId))
     );
     return books
-      .map((b) => ({ ...b, free: availableCopies(b, allLoans) }))
+      .map((b) => ({ ...b, free: availableCopies(b) }))
       .filter((b) => b.free > 0 && !held.has(String(b.id)))
       .sort((a, b) => b.free - a.free || a.title.localeCompare(b.title))
       .slice(0, 3);
-  }, [books, allLoans, myLoans]);
+  }, [books, myLoans]);
 
   if (loading) {
     return <DashboardSkeleton />;
@@ -129,8 +157,8 @@ export default function MemberDashboard() {
       <div className="py-20 text-center">
         <p className="text-red-600">{error}</p>
         <button
-          onClick={() => { setLoading(true); window.location.reload(); }}
-          className="mt-4 rounded-xl bg-slate-800 px-4 py-2 text-white font-medium hover:bg-slate-900"
+          onClick={() => setReloadKey((key) => key + 1)}
+          className="mt-4 rounded-xl bg-slate-800 px-4 py-2 font-medium text-white hover:bg-slate-900"
         >
           Retry
         </button>
@@ -142,6 +170,22 @@ export default function MemberDashboard() {
     <div className="space-y-5">
       <WelcomeBanner name={user?.name?.split(" ")[0]} />
 
+      {warning && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800"
+        >
+          <span>{warning}</span>
+          <button
+            type="button"
+            onClick={() => setReloadKey((key) => key + 1)}
+            className="rounded-lg border border-amber-300 px-3 py-1 font-semibold text-amber-900 hover:bg-amber-100"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {quickActions.map((action) => (
           <QuickActionCard key={action.title} {...action} />
@@ -151,10 +195,10 @@ export default function MemberDashboard() {
       <div className="grid gap-5 xl:grid-cols-[1fr_22rem]">
         <div className="space-y-5">
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard Icon={BookOpen} value={stats.borrowed} label="Books Borrowed" tone="slate" />
+            <StatCard Icon={BookOpen} value={stats.borrowed} label="Total Borrowed" tone="slate" />
             <StatCard Icon={CalendarDays} value={stats.active} label="Active Loans" tone="purple" />
-            <StatCard Icon={Check} value={stats.available} label="Available Books" tone="green" />
-            <StatCard Icon={CreditCard} value={peso(outstandingFines)} label="Outstanding Fines" tone="red" />
+            <StatCard Icon={Check} value={stats.available} label="Available Titles" tone="green" />
+            <StatCard Icon={CreditCard} value={peso(outstandingFines)} label="Fines Due" tone="red" />
           </div>
           <LoansTable loans={currentLoans} />
         </div>

@@ -9,7 +9,7 @@ export default function DueReminderCard({ reminder }) {
           <Clock className="h-6 w-6" /> Due Date Reminder
         </h2>
         <Link
-          to="/member/borrowings"
+          to="/member/loans"
           className="flex items-center gap-1 text-sm font-medium text-slate-700 hover:underline"
         >
           View All <ArrowRight className="h-4 w-4" />
@@ -17,12 +17,29 @@ export default function DueReminderCard({ reminder }) {
       </div>
 
       {reminder ? (
-        <div className="mt-4 flex items-center gap-4 rounded-xl bg-red-50 p-4">
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-500">
+        <div
+          className={`mt-4 flex items-center gap-4 rounded-xl p-4 ${
+            reminder.overdue ? "bg-red-50" : "bg-amber-50"
+          }`}
+        >
+          <span
+            className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full ${
+              reminder.overdue
+                ? "bg-red-100 text-red-500"
+                : "bg-amber-100 text-amber-600"
+            }`}
+          >
             <CalendarDays className="h-6 w-6" />
           </span>
           <div>
-            <p className="font-bold text-red-600">{reminder.count} Book Due Soon</p>
+            <p
+              className={`font-bold ${
+                reminder.overdue ? "text-red-600" : "text-amber-700"
+              }`}
+            >
+              {reminder.count} Book{reminder.count === 1 ? "" : "s"}{" "}
+              {reminder.overdue ? "Overdue" : "Due Soon"}
+            </p>
             <p className="text-sm font-medium text-slate-900">{reminder.title}</p>
             <p className="text-sm text-slate-600">Due: {reminder.due}</p>
           </div>

@@ -1,7 +1,6 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { User, Mail, Phone, Lock, Save } from "lucide-react";
 import InputField from "../../components/auth/InputField";
-import ProfileSkeleton from "../../components/common/ProfileSkeleton";
 import { useAuthStore } from "../../store/useAuthStore";
 
 function Message({ type, children }) {
@@ -29,13 +28,6 @@ export default function MemberProfile() {
   const updateProfile = useAuthStore((s) => s.updateProfile);
   const changePassword = useAuthStore((s) => s.changePassword);
 
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setLoading(false), 300);
-    return () => clearTimeout(timer);
-  }, []);
-
   // profile form
   const [profile, setProfile] = useState({
     name: user?.name || "",
@@ -43,10 +35,12 @@ export default function MemberProfile() {
     phone: user?.phone || "",
   });
   const [profileMsg, setProfileMsg] = useState({ type: "", text: "" });
+  const [savingProfile, setSavingProfile] = useState(false);
 
   // password form
   const [pw, setPw] = useState({ current: "", next: "", confirm: "" });
   const [pwMsg, setPwMsg] = useState({ type: "", text: "" });
+  const [savingPassword, setSavingPassword] = useState(false);
 
   const unchanged =
     profile.name === (user?.name || "") &&
@@ -62,17 +56,30 @@ export default function MemberProfile() {
       return;
     }
 
+    setSavingProfile(true);
+
     const result = await updateProfile({
       name: profile.name.trim(),
       email: profile.email.trim(),
       phone: profile.phone.trim(),
     });
 
-    setProfileMsg(
-      result.ok
-        ? { type: "success", text: "Profile updated." }
-        : { type: "error", text: result.message }
-    );
+    setSavingProfile(false);
+
+    if (result.ok) {
+      const updated = useAuthStore.getState().user;
+      setProfile({
+        name: updated?.name || "",
+        email: updated?.email || "",
+        phone: updated?.phone || "",
+      });
+      setProfileMsg({ type: "success", text: "Profile updated." });
+    } else {
+      setProfileMsg({
+        type: "error",
+        text: result.message || "Profile update failed.",
+      });
+    }
   };
 
   const handlePassword = async (e) => {
@@ -92,20 +99,22 @@ export default function MemberProfile() {
       return;
     }
 
+    setSavingPassword(true);
     const result = await changePassword(pw.current, pw.next);
+    setSavingPassword(false);
+
     if (result.ok) {
       setPw({ current: "", next: "", confirm: "" });
       setPwMsg({ type: "success", text: "Password changed." });
     } else {
-      setPwMsg({ type: "error", text: result.message });
+      setPwMsg({
+        type: "error",
+        text: result.message || "Password change failed.",
+      });
     }
   };
 
   const initial = (user?.name || "?").charAt(0).toUpperCase();
-
-  if (loading) {
-    return <ProfileSkeleton />;
-  }
 
   return (
     <div className="space-y-5">
@@ -186,10 +195,11 @@ export default function MemberProfile() {
 
               <button
                 type="submit"
-                disabled={unchanged}
+                disabled={unchanged || savingProfile}
                 className="inline-flex items-center gap-2 rounded-xl bg-slate-800 px-5 py-3 font-semibold text-white shadow-md transition hover:bg-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <Save className="h-5 w-5" /> Save Changes
+                <Save className="h-5 w-5" />{" "}
+                {savingProfile ? "Saving..." : "Save Changes"}
               </button>
             </form>
           </section>
@@ -253,9 +263,11 @@ export default function MemberProfile() {
 
               <button
                 type="submit"
-                className="inline-flex items-center gap-2 rounded-xl bg-slate-800 px-5 py-3 font-semibold text-white shadow-md transition hover:bg-slate-900"
+                disabled={savingPassword}
+                className="inline-flex items-center gap-2 rounded-xl bg-slate-800 px-5 py-3 font-semibold text-white shadow-md transition hover:bg-slate-900 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                <Lock className="h-5 w-5" /> Update Password
+                <Lock className="h-5 w-5" />{" "}
+                {savingPassword ? "Updating..." : "Update Password"}
               </button>
             </form>
           </section>

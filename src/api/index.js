@@ -5,3 +5,4 @@ export { finesAPI } from "./fines.js";
 export { usersAPI } from "./users.js";
 export { reportsAPI } from "./reports.js";
 export { messagesAPI } from "./messages.js";
+export { settingsAPI } from "./settings.js";

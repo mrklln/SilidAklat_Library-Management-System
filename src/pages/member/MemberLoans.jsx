@@ -3,16 +3,18 @@ import { Link } from "react-router-dom";
 import { Undo2, Library } from "lucide-react";
 import ConfirmModal from "../../components/common/ConfirmModal";
 import BookCover from "../../components/common/BookCover";
+import Pagination from "../../components/common/Pagination";
+import { finesAPI } from "../../api";
 import { useAuthStore } from "../../store/useAuthStore";
 import {
   useLoanStore,
   displayStatus,
   daysOverdue,
-  FINE_PER_DAY,
 } from "../../store/useLoanStore";
 import { useNotificationStore } from "../../store/useNotificationStore";
 
 const TABS = ["All", "Pending", "Borrowed", "Overdue", "Returned"];
+const PAGE_SIZE = 8;
 
 const statusStyles = {
   Pending: "bg-amber-100 text-amber-700",
@@ -27,47 +29,36 @@ const formatDate = (d) =>
     ? new Date(d).toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" })
     : "-";
 
-const peso = (n) => `₱${n.toLocaleString()}`;
+const peso = (n) =>
+  n == null ? "—" : `₱${Number(n || 0).toLocaleString()}`;
 
 function MemberLoansSkeleton() {
   return (
     <div className="animate-pulse space-y-5">
-      {/* Page heading */}
       <div className="space-y-2">
         <div className="h-7 w-56 rounded-lg bg-slate-200" />
         <div className="h-4 w-72 max-w-full rounded bg-slate-200" />
       </div>
 
-      {/* Table container */}
       <section className="rounded-2xl bg-white p-5 shadow-sm">
-        {/* Status tabs */}
         <div className="flex flex-wrap gap-2">
           {Array.from({ length: 5 }).map((_, i) => (
-            <div
-              key={i}
-              className="h-8 w-20 rounded-full bg-slate-200"
-            />
+            <div key={i} className="h-8 w-20 rounded-full bg-slate-200" />
           ))}
         </div>
 
-        {/* Table */}
         <div className="mt-5 space-y-4">
-          {/* Table header */}
           <div className="h-10 rounded-lg bg-slate-200" />
-
-          {/* Table rows */}
           {Array.from({ length: 5 }).map((_, i) => (
             <div
               key={i}
               className="flex items-center gap-4 border-b border-slate-100 py-4"
             >
               <div className="h-12 w-10 shrink-0 rounded bg-slate-200" />
-
               <div className="flex-1 space-y-2">
                 <div className="h-4 w-32 rounded bg-slate-200" />
                 <div className="h-3 w-24 rounded bg-slate-200" />
               </div>
-
               <div className="hidden h-4 w-20 rounded bg-slate-200 sm:block" />
               <div className="hidden h-4 w-20 rounded bg-slate-200 md:block" />
               <div className="h-6 w-20 rounded-full bg-slate-200" />
@@ -80,50 +71,81 @@ function MemberLoansSkeleton() {
   );
 }
 
-
 export default function MemberLoans() {
   const user = useAuthStore((s) => s.user);
   const allLoans = useLoanStore((s) => s.loans);
   const returnBook = useLoanStore((s) => s.returnBook);
   const fetchLoans = useLoanStore((s) => s.fetchLoans);
   const addNotification = useNotificationStore((s) => s.add);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-  let cancelled = false;
-
-  const loadLoans = async () => {
-    try {
-      setLoading(true);
-      setError("");
-
-      if (user) {
-        await fetchLoans({ user_id: user.id });
-      }
-    } catch (err) {
-      if (!cancelled) {
-        setError(err.message || "Failed to load loans.");
-      }
-    } finally {
-      if (!cancelled) {
-        setLoading(false);
-      }
-    }
-  };
-
-  loadLoans();
-
-  return () => {
-    cancelled = true;
-  };
-}, [user, fetchLoans]);
-
+  const [warning, setWarning] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
+  const [finePerDay, setFinePerDay] = useState(null);
+  const [estimatedByLoan, setEstimatedByLoan] = useState({});
   const [tab, setTab] = useState("All");
-  const [returning, setReturning] = useState(null); // the loan being returned
+  const [page, setPage] = useState(1);
+  const [returning, setReturning] = useState(null);
+  const [returningBusy, setReturningBusy] = useState(false);
+  const [returningError, setReturningError] = useState("");
   const [notice, setNotice] = useState("");
 
-  // only this member's loans, newest first
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadData = async () => {
+      if (!user) {
+        setLoading(false);
+        return;
+      }
+
+      setLoading(true);
+      setError("");
+      setWarning("");
+
+      const results = await Promise.allSettled([
+        fetchLoans({ user_id: user.id }),
+        finesAPI.list(),
+      ]);
+      if (cancelled) return;
+
+      if (results[0].status === "rejected") {
+        setError(
+          results[0].reason?.response?.data?.message ||
+            results[0].reason?.message ||
+            "Failed to load loans."
+        );
+        setLoading(false);
+        return;
+      }
+
+      if (results[1].status === "fulfilled") {
+        const finesData = results[1].value?.data || {};
+        setFinePerDay(Number(finesData.fine_per_day) || null);
+        setEstimatedByLoan(
+          Object.fromEntries(
+            (finesData.estimated_fines || []).map((fine) => [
+              String(fine.loanId),
+              fine.estimatedFine,
+            ])
+          )
+        );
+      } else {
+        setFinePerDay(null);
+        setEstimatedByLoan({});
+        setWarning("Fine estimates could not be loaded. Fines will be calculated when you return a book.");
+      }
+
+      setLoading(false);
+    };
+
+    loadData();
+    return () => {
+      cancelled = true;
+    };
+  }, [user, fetchLoans, reloadKey]);
+
   const loans = useMemo(
     () =>
       allLoans
@@ -134,44 +156,74 @@ export default function MemberLoans() {
 
   const counts = useMemo(() => {
     const c = { All: loans.length };
-    TABS.slice(1).forEach((t) => (c[t] = loans.filter((l) => displayStatus(l) === t).length));
+    TABS.slice(1).forEach(
+      (t) => (c[t] = loans.filter((l) => displayStatus(l) === t).length)
+    );
     return c;
   }, [loans]);
 
-  const visible = tab === "All" ? loans : loans.filter((l) => displayStatus(l) === tab);
+  const filtered = useMemo(
+    () =>
+      tab === "All"
+        ? loans
+        : loans.filter((l) => displayStatus(l) === tab),
+    [loans, tab]
+  );
 
-  const returningFine = returning ? daysOverdue(returning) * FINE_PER_DAY : 0;
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const visible = filtered.slice(
+    (safePage - 1) * PAGE_SIZE,
+    safePage * PAGE_SIZE
+  );
+
+  const returningFine = returning
+    ? estimatedByLoan[String(returning.id)] ??
+      (finePerDay != null ? daysOverdue(returning) * finePerDay : null)
+    : null;
 
   const confirmReturn = async () => {
+    if (!returning || returningBusy) return;
+
+    setReturningError("");
+    setNotice("");
+    setReturningBusy(true);
+
     const result = await returnBook(returning.id);
-    if (result.ok) {
-      const msg =
-        result.fine > 0
-          ? `You returned "${returning.title}". Fine to settle: ${peso(result.fine)}.`
-          : `You returned "${returning.title}". Thank you!`;
-      setNotice(msg);
-      addNotification(msg);
+
+    setReturningBusy(false);
+
+    if (!result.ok) {
+      setReturningError(result.message || "Return failed.");
+      return;
     }
+
+    const msg =
+      result.fine > 0
+        ? `You returned "${returning.title}". Fine to settle: ${peso(result.fine)}.`
+        : `You returned "${returning.title}". Thank you!`;
+    setNotice(msg);
+    addNotification(msg);
     setReturning(null);
   };
 
   if (loading) {
-  return <MemberLoansSkeleton />;
-}
+    return <MemberLoansSkeleton />;
+  }
 
-if (error) {
-  return (
-    <div className="py-20 text-center">
-      <p className="text-red-600">{error}</p>
-      <button
-        onClick={() => window.location.reload()}
-        className="mt-4 rounded-xl bg-slate-800 px-4 py-2 font-medium text-white hover:bg-slate-900"
-      >
-        Retry
-      </button>
-    </div>
-  );
-}
+  if (error) {
+    return (
+      <div className="py-20 text-center">
+        <p className="text-red-600">{error}</p>
+        <button
+          onClick={() => setReloadKey((key) => key + 1)}
+          className="mt-4 rounded-xl bg-slate-800 px-4 py-2 font-medium text-white hover:bg-slate-900"
+        >
+          Retry
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">
@@ -186,14 +238,32 @@ if (error) {
         </p>
       )}
 
+      {warning && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800"
+        >
+          <span>{warning}</span>
+          <button
+            type="button"
+            onClick={() => setReloadKey((key) => key + 1)}
+            className="rounded-lg border border-amber-300 px-3 py-1 font-semibold text-amber-900 hover:bg-amber-100"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
       <section className="rounded-2xl bg-white p-5 shadow-sm">
-        {/* status tabs */}
         <div className="flex flex-wrap gap-2">
           {TABS.map((t) => (
             <button
               key={t}
               type="button"
-              onClick={() => setTab(t)}
+              onClick={() => {
+                setTab(t);
+                setPage(1);
+              }}
               className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${
                 tab === t
                   ? "bg-slate-800 text-white"
@@ -241,6 +311,9 @@ if (error) {
                   const status = displayStatus(loan);
                   const overdueDays = daysOverdue(loan);
                   const canReturn = loan.status === "Borrowed";
+                  const overdueFine =
+                    estimatedByLoan[String(loan.id)] ??
+                    (finePerDay != null ? overdueDays * finePerDay : null);
 
                   return (
                     <tr key={loan.id}>
@@ -270,7 +343,8 @@ if (error) {
                         </span>
                         {status === "Overdue" && (
                           <p className="mt-1 text-xs text-red-600">
-                            {overdueDays} day{overdueDays > 1 ? "s" : ""} late · {peso(overdueDays * FINE_PER_DAY)}
+                            {overdueDays} day{overdueDays > 1 ? "s" : ""} late
+                            {overdueFine != null ? ` · ${peso(overdueFine)}` : ""}
                           </p>
                         )}
                         {status === "Returned" && loan.fine > 0 && (
@@ -284,7 +358,10 @@ if (error) {
                         {canReturn && (
                           <button
                             type="button"
-                            onClick={() => setReturning(loan)}
+                            onClick={() => {
+                              setReturningError("");
+                              setReturning(loan);
+                            }}
                             className="inline-flex items-center gap-1.5 rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-900"
                           >
                             <Undo2 className="h-4 w-4" /> Return
@@ -298,6 +375,13 @@ if (error) {
             </tbody>
           </table>
         </div>
+
+        <Pagination
+          page={safePage}
+          pageSize={PAGE_SIZE}
+          total={filtered.length}
+          onChange={setPage}
+        />
       </section>
 
       <ConfirmModal
@@ -305,14 +389,20 @@ if (error) {
         title="Return this book?"
         message={
           returning
-            ? returningFine > 0
+            ? returningFine != null && returningFine > 0
               ? `"${returning.title}" is ${daysOverdue(returning)} day(s) overdue. A fine of ${peso(returningFine)} will be recorded.`
               : `Confirm that you are returning "${returning.title}".`
             : ""
         }
-        confirmText="Return book"
+        error={returningError}
+        confirmText={returningBusy ? "Returning..." : "Return book"}
+        confirmDisabled={returningBusy}
         onConfirm={confirmReturn}
-        onCancel={() => setReturning(null)}
+        onCancel={() => {
+          if (returningBusy) return;
+          setReturningError("");
+          setReturning(null);
+        }}
       />
     </div>
   );

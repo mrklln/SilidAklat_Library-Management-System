@@ -8,6 +8,7 @@ export default function ConfirmModal({
   confirmText = "Confirm",
   cancelText = "Cancel",
   confirmDisabled = false,
+  error = "",
   onConfirm,
   onCancel,
 }) {
@@ -33,6 +34,15 @@ export default function ConfirmModal({
           {title}
         </h2>
         <p className="mt-2 text-slate-600">{message}</p>
+
+        {error && (
+          <p
+            role="alert"
+            className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"
+          >
+            {error}
+          </p>
+        )}
 
         <div className="mt-6 flex justify-end gap-3">
           <button

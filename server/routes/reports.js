@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { authenticateToken, requireRole } from "../middleware/auth.js";
 import { queryOne, queryRun, getSetting } from "../db.js";
+import { BORROW_OPTIONS } from "../loanRules.js";
 
 const router = Router();
 
@@ -13,11 +14,13 @@ router.patch("/settings", authenticateToken, requireRole("admin"), async (req, r
     loan_days == null ||
     fine_per_day == null ||
     !Number.isInteger(loanDays) ||
-    loanDays < 1 ||
+    !BORROW_OPTIONS.includes(loanDays) ||
     !Number.isInteger(finePerDay) ||
     finePerDay < 0
   ) {
-    return res.status(400).json({ message: "Loan days must be a positive whole number and fine per day must be a non-negative whole number." });
+    return res.status(400).json({
+      message: `Loan period must be one of ${BORROW_OPTIONS.join(", ")} days and fine per day must be a non-negative whole number.`,
+    });
   }
 
   try {

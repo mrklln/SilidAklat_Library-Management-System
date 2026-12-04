@@ -4,13 +4,11 @@ import {
   queryAll,
   queryOne,
   queryRun,
-  getSetting,
   usePostgres,
 } from "../db.js";
+import { getBorrowOptions } from "../loanRules.js";
 
 const router = Router();
-
-const ALLOWED_BORROW_DAYS = [3, 7, 10, 14];
 
 async function availableCopies(bookId) {
   const book = await queryOne(
@@ -104,10 +102,12 @@ router.post("/", async (req, res) => {
       });
     }
 
-    if (!ALLOWED_BORROW_DAYS.includes(borrowDays)) {
+    const borrowOptions = await getBorrowOptions();
+
+    if (!borrowOptions.includes(borrowDays)) {
       return res.status(400).json({
         ok: false,
-        message: "Choose a borrowing duration of 3, 7, 10, or 14 days.",
+        message: `Choose a borrowing duration of ${borrowOptions.join(", ")} days.`,
       });
     }
 
@@ -189,13 +189,16 @@ router.patch("/:id", async (req, res) => {
     }
 
     if (status === "Borrowed") {
-      const borrowDays = Number(
+      const requestedDays = Number(
         loan.borrowDays ?? loan.borrow_days ?? 14
       );
-
-      const validBorrowDays = ALLOWED_BORROW_DAYS.includes(borrowDays)
-        ? borrowDays
-        : 14;
+      const borrowOptions = await getBorrowOptions();
+      const validBorrowDays =
+        borrowOptions.includes(requestedDays)
+          ? requestedDays
+          : [...borrowOptions].reverse().find((days) => days <= requestedDays) ??
+            borrowOptions[borrowOptions.length - 1] ??
+            requestedDays;
 
       // Calculate due date from the approval date
       const borrowedAt = new Date();
@@ -204,8 +207,9 @@ router.patch("/:id", async (req, res) => {
       );
 
       await queryRun(
-        "UPDATE loans SET status = 'Borrowed', borrowed_at = ?, due_date = ? WHERE id = ?",
+        "UPDATE loans SET status = 'Borrowed', borrow_days = ?, borrowed_at = ?, due_date = ? WHERE id = ?",
         [
+          validBorrowDays,
           borrowedAt.toISOString(),
           due.toISOString(),
           req.params.id,

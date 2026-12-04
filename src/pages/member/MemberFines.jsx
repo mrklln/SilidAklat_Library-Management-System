@@ -2,8 +2,11 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { AlertTriangle, BookOpen, CheckCircle2, CreditCard, Wallet } from "lucide-react";
 import ConfirmModal from "../../components/common/ConfirmModal";
+import Pagination from "../../components/common/Pagination";
 import StatCard from "../../components/member/StatCard";
 import { finesAPI } from "../../api";
+
+const PAGE_SIZE = 8;
 
 const peso = (n) => `₱${Number(n || 0).toLocaleString()}`;
 
@@ -24,13 +27,11 @@ const emptyData = {
 function MemberFinesSkeleton() {
   return (
     <div className="animate-pulse space-y-5">
-      {/* Page heading */}
       <div className="space-y-2">
         <div className="h-7 w-40 rounded-lg bg-slate-200" />
         <div className="h-4 w-80 max-w-full rounded bg-slate-200" />
       </div>
 
-      {/* Summary cards */}
       <div className="grid gap-4 sm:grid-cols-3">
         {Array.from({ length: 3 }).map((_, i) => (
           <div key={i} className="rounded-xl bg-white p-5 shadow-sm">
@@ -40,7 +41,6 @@ function MemberFinesSkeleton() {
         ))}
       </div>
 
-      {/* Currently overdue */}
       <section className="rounded-2xl bg-amber-50 p-5">
         <div className="h-6 w-48 rounded bg-amber-200" />
         <div className="mt-3 h-4 w-72 max-w-full rounded bg-amber-200" />
@@ -56,7 +56,6 @@ function MemberFinesSkeleton() {
         </div>
       </section>
 
-      {/* Unpaid fines table */}
       <section className="rounded-2xl bg-white p-5 shadow-sm">
         <div className="h-6 w-36 rounded bg-slate-200" />
         <div className="mt-2 h-4 w-64 rounded bg-slate-200" />
@@ -84,53 +83,60 @@ function MemberFinesSkeleton() {
 export default function MemberFines() {
   const [data, setData] = useState(emptyData);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState("");
   const [notice, setNotice] = useState("");
   const [selected, setSelected] = useState(null);
   const [paying, setPaying] = useState(false);
-
-  const loadFines = async () => {
-    try {
-      setError("");
-      const result = await finesAPI.list();
-      setData({ ...emptyData, ...result.data });
-    } catch (err) {
-      setError(err.response?.data?.message || "Failed to load your fines.");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [payError, setPayError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
+  const [unpaidPage, setUnpaidPage] = useState(1);
+  const [paidPage, setPaidPage] = useState(1);
 
   useEffect(() => {
-    let active = true;
+    let cancelled = false;
 
-    finesAPI
-      .list()
-      .then((result) => {
-        if (active) setData({ ...emptyData, ...result.data });
-      })
-      .catch((err) => {
-        if (active) setError(err.response?.data?.message || "Failed to load your fines.");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    const loadFines = async () => {
+      setLoading(true);
+      setLoadError("");
 
-    return () => {
-      active = false;
+      try {
+        const result = await finesAPI.list();
+        if (cancelled) return;
+        setData({ ...emptyData, ...result.data });
+        setLoaded(true);
+      } catch (err) {
+        if (!cancelled) {
+          setLoadError(
+            err.response?.data?.message || "Failed to load your fines."
+          );
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
     };
-  }, []);
+
+    loadFines();
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
 
   const confirmPay = async () => {
-    if (!selected) return;
+    if (!selected || paying) return;
+
     setPaying(true);
+    setPayError("");
+
     try {
       await finesAPI.pay(selected.loanId);
       setNotice(`Fine paid for "${selected.title}".`);
       setSelected(null);
-      await loadFines();
+      setReloadKey((key) => key + 1);
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to pay the fine.");
+      setPayError(
+        err.response?.data?.message || "Failed to pay the fine."
+      );
     } finally {
       setPaying(false);
     }
@@ -140,8 +146,37 @@ export default function MemberFines() {
   const paid = data.fines.filter((fine) => fine.paid);
   const hasFines = data.fines.length > 0 || data.estimated_fines.length > 0;
 
-  if (loading) {
+  const unpaidPages = Math.max(1, Math.ceil(unpaid.length / PAGE_SIZE));
+  const safeUnpaidPage = Math.min(unpaidPage, unpaidPages);
+  const unpaidVisible = unpaid.slice(
+    (safeUnpaidPage - 1) * PAGE_SIZE,
+    safeUnpaidPage * PAGE_SIZE
+  );
+
+  const paidPages = Math.max(1, Math.ceil(paid.length / PAGE_SIZE));
+  const safePaidPage = Math.min(paidPage, paidPages);
+  const paidVisible = paid.slice(
+    (safePaidPage - 1) * PAGE_SIZE,
+    safePaidPage * PAGE_SIZE
+  );
+
+  if (loading && !loaded) {
     return <MemberFinesSkeleton />;
+  }
+
+  if (loadError && !loaded) {
+    return (
+      <div className="py-20 text-center">
+        <p className="text-red-600">{loadError}</p>
+        <button
+          type="button"
+          onClick={() => setReloadKey((key) => key + 1)}
+          className="mt-4 rounded-xl bg-slate-800 px-4 py-2 font-medium text-white hover:bg-slate-900"
+        >
+          Retry
+        </button>
+      </div>
+    );
   }
 
   return (
@@ -159,10 +194,20 @@ export default function MemberFines() {
         </p>
       )}
 
-      {error && (
-        <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </p>
+      {loadError && loaded && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
+          <span>{loadError}</span>
+          <button
+            type="button"
+            onClick={() => setReloadKey((key) => key + 1)}
+            className="rounded-lg border border-red-200 px-3 py-1 font-semibold text-red-800 hover:bg-red-100"
+          >
+            Retry
+          </button>
+        </div>
       )}
 
       <div className="grid gap-4 sm:grid-cols-3">
@@ -243,14 +288,14 @@ export default function MemberFines() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {unpaid.length === 0 ? (
+                  {unpaidVisible.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="px-3 py-8 text-center text-slate-500">
                         You have no unpaid fines.
                       </td>
                     </tr>
                   ) : (
-                    unpaid.map((fine) => (
+                    unpaidVisible.map((fine) => (
                       <tr key={fine.loanId}>
                         <td className="px-3 py-3">
                           <span className="block font-medium text-slate-900">{fine.title}</span>
@@ -262,7 +307,10 @@ export default function MemberFines() {
                         <td className="px-3 py-3 text-right">
                           <button
                             type="button"
-                            onClick={() => setSelected(fine)}
+                            onClick={() => {
+                              setPayError("");
+                              setSelected(fine);
+                            }}
                             className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-900"
                           >
                             Pay Fine
@@ -274,6 +322,13 @@ export default function MemberFines() {
                 </tbody>
               </table>
             </div>
+
+            <Pagination
+              page={safeUnpaidPage}
+              pageSize={PAGE_SIZE}
+              total={unpaid.length}
+              onChange={setUnpaidPage}
+            />
           </section>
 
           {paid.length > 0 && (
@@ -289,7 +344,7 @@ export default function MemberFines() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {paid.map((fine) => (
+                    {paidVisible.map((fine) => (
                       <tr key={fine.loanId}>
                         <td className="px-3 py-3">
                           <span className="block font-medium text-slate-900">{fine.title}</span>
@@ -302,6 +357,13 @@ export default function MemberFines() {
                   </tbody>
                 </table>
               </div>
+
+              <Pagination
+                page={safePaidPage}
+                pageSize={PAGE_SIZE}
+                total={paid.length}
+                onChange={setPaidPage}
+              />
             </section>
           )}
         </>
@@ -315,10 +377,15 @@ export default function MemberFines() {
             ? `Pay ${peso(selected.fine)} for "${selected.title}"? This demo marks the fine as settled.`
             : ""
         }
+        error={payError}
         confirmText={paying ? "Paying..." : "Pay Fine"}
         confirmDisabled={paying}
         onConfirm={confirmPay}
-        onCancel={() => !paying && setSelected(null)}
+        onCancel={() => {
+          if (paying) return;
+          setPayError("");
+          setSelected(null);
+        }}
       />
     </div>
   );
