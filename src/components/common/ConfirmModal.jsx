@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useRef } from "react";
+import { useModalA11y } from "../../hooks/useModalA11y";
 
 export default function ConfirmModal({
   open,
@@ -10,13 +11,8 @@ export default function ConfirmModal({
   onConfirm,
   onCancel,
 }) {
-  // close with the Escape key
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e) => e.key === "Escape" && onCancel();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onCancel]);
+  const dialogRef = useRef(null);
+  useModalA11y({ open, onClose: onCancel, containerRef: dialogRef });
 
   if (!open) return null;
 
@@ -26,6 +22,7 @@ export default function ConfirmModal({
       onClick={onCancel}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="confirm-title"

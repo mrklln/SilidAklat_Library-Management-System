@@ -9,8 +9,8 @@ export default function SettingsSkeleton() {
       <section className="rounded-2xl bg-white p-6 shadow-sm">
         <div className="h-6 w-48 rounded bg-slate-200" />
 
-        <div className="mt-4 grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
-          {Array.from({ length: 6 }).map((_, i) => (
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+          {Array.from({ length: 5 }).map((_, i) => (
             <div key={i} className="rounded-xl bg-slate-50 p-4">
               <div className="h-3 w-20 rounded bg-slate-200" />
               <div className="mt-3 h-7 w-12 rounded bg-slate-200" />

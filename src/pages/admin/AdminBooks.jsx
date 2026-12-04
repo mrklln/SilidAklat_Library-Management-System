@@ -1,10 +1,12 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Plus, Trash2, Edit3 } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { useBookStore } from "../../store/useBookStore";
 import ConfirmModal from "../../components/common/ConfirmModal";
 import TableSkeleton from "../../components/common/TableSkeleton";
+import BookCover from "../../components/common/BookCover";
+import { useModalA11y } from "../../hooks/useModalA11y";
 
 function formatYear(y) {
   return y ? String(y) : "-";
@@ -30,11 +32,14 @@ export default function AdminBooks() {
 
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(emptyForm);
+  const [initialForm, setInitialForm] = useState(emptyForm);
   const [pendingDelete, setPendingDelete] = useState(null);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [deleting, setDeleting] = useState(null);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState({ type: "", text: "" });
   const [loading, setLoading] = useState(true);
+  const dialogRef = useRef(null);
 
   const categories = [
     "Technology",
@@ -85,40 +90,58 @@ export default function AdminBooks() {
       .includes(searchQuery)
   );
 
+  const formIsDirty = Object.keys(emptyForm).some(
+    (key) => String(form[key] ?? "") !== String(initialForm[key] ?? "")
+  );
+
   const openAddForm = () => {
+    const nextForm = { ...emptyForm };
     setEditing("new");
-    setForm({ ...emptyForm });
+    setForm(nextForm);
+    setInitialForm(nextForm);
+    setConfirmDiscard(false);
     setMsg({ type: "", text: "" });
   };
 
   const openEditForm = (selectedBook) => {
-    setEditing(selectedBook);
-    setForm({
+    const nextForm = {
       title: selectedBook.title || "",
       author: selectedBook.author || "",
       category: selectedBook.category || "",
       copies: selectedBook.copies ?? 1,
       year: selectedBook.year || "",
       description: selectedBook.description || "",
-    });
+    };
+
+    setEditing(selectedBook);
+    setForm(nextForm);
+    setInitialForm(nextForm);
+    setConfirmDiscard(false);
     setMsg({ type: "", text: "" });
   };
 
   const closeForm = () => {
     setEditing(null);
     setForm({ ...emptyForm });
+    setInitialForm({ ...emptyForm });
+    setConfirmDiscard(false);
+    setMsg({ type: "", text: "" });
   };
 
-  useEffect(() => {
-    if (editing === null) return;
+  const requestClose = () => {
+    if (saving) return;
+    if (formIsDirty) {
+      setConfirmDiscard(true);
+      return;
+    }
+    closeForm();
+  };
 
-    const onKey = (e) => {
-      if (e.key === "Escape" && !saving) closeForm();
-    };
-
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [editing, saving]);
+  useModalA11y({
+    open: editing !== null,
+    onClose: requestClose,
+    containerRef: dialogRef,
+  });
 
   const handleSave = async (e) => {
     e.preventDefault();
@@ -127,6 +150,26 @@ export default function AdminBooks() {
       setMsg({
         type: "error",
         text: "Title, author and category are required.",
+      });
+      return;
+    }
+
+    const copies = Number(form.copies);
+
+    if (!Number.isInteger(copies) || copies < 1) {
+      setMsg({
+        type: "error",
+        text: "Copies must be a whole number of at least 1.",
+      });
+      return;
+    }
+
+    const year = form.year === "" ? null : Number(form.year);
+
+    if (year !== null && (!Number.isInteger(year) || year < 0 || year > 2100)) {
+      setMsg({
+        type: "error",
+        text: "Year must be a whole number between 0 and 2100.",
       });
       return;
     }
@@ -146,7 +189,8 @@ export default function AdminBooks() {
         ...form,
         title: form.title.trim(),
         author: form.author.trim(),
-        year: form.year ? parseInt(form.year, 10) : null,
+        copies,
+        year,
       };
 
       if (isNew) {
@@ -195,6 +239,7 @@ export default function AdminBooks() {
         showSubtitle
         columns={6}
         rows={6}
+        showCover
       />
     );
   }
@@ -239,12 +284,12 @@ export default function AdminBooks() {
           <table className="min-w-[720px] w-full text-left text-sm">
             <thead className="bg-slate-100 text-slate-600">
               <tr>
-                <th className="px-3 py-2.5 font-medium">Title</th>
+                <th className="rounded-l-lg px-3 py-2.5 font-medium">Title</th>
                 <th className="px-3 py-2.5 font-medium">Author</th>
                 <th className="px-3 py-2.5 font-medium">Category</th>
                 <th className="px-3 py-2.5 font-medium">Copies</th>
                 <th className="px-3 py-2.5 font-medium">Year</th>
-                <th className="px-3 py-2.5 text-right font-medium">
+                <th className="rounded-r-lg px-3 py-2.5 text-right font-medium">
                   Actions
                 </th>
               </tr>
@@ -265,8 +310,17 @@ export default function AdminBooks() {
               ) : (
                 visibleBooks.map((b) => (
                   <tr key={b.id}>
-                    <td className="px-3 py-3 font-medium text-slate-900">
-                      {b.title}
+                    <td className="px-3 py-3">
+                      <div className="flex items-center gap-3">
+                        <BookCover
+                          book={b}
+                          className="h-10 w-7 shrink-0 rounded"
+                          showTitle={false}
+                        />
+                        <span className="font-medium text-slate-900">
+                          {b.title}
+                        </span>
+                      </div>
                     </td>
                     <td className="px-3 py-3 text-slate-700">
                       {b.author}
@@ -330,11 +384,10 @@ export default function AdminBooks() {
       {editing !== null && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 py-6"
-          onClick={() => {
-            if (!saving) closeForm();
-          }}
+          onClick={requestClose}
         >
           <div
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="book-form-title"
@@ -358,135 +411,147 @@ export default function AdminBooks() {
             )}
 
             <form onSubmit={handleSave} className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block text-sm font-medium text-slate-700">
+                    Title
+                  </label>
+                  <input
+                    type="text"
+                    name="title"
+                    autoFocus
+                    value={form.title}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, title: e.target.value }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-800 outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-200"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-slate-700">
+                    Author
+                  </label>
+                  <input
+                    type="text"
+                    name="author"
+                    value={form.author}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, author: e.target.value }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-800 outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-200"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-slate-700">
+                    Category
+                  </label>
+                  <select
+                    name="category"
+                    value={form.category}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, category: e.target.value }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-800 outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-200"
+                  >
+                    <option value="">Select category</option>
+                    {categories.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-slate-700">
+                    Copies
+                  </label>
+                  <input
+                    type="number"
+                    name="copies"
+                    value={form.copies}
+                    min="1"
+                    onChange={(e) =>
+                      setForm((f) => ({
+                        ...f,
+                        copies:
+                          e.target.value === "" ? "" : Number(e.target.value),
+                      }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-800 outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-200"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-slate-700">
+                    Year
+                  </label>
+                  <input
+                    type="number"
+                    name="year"
+                    value={form.year}
+                    min="0"
+                    max="2100"
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, year: e.target.value }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-800 outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-200"
+                  />
+                </div>
+              </div>
+
               <div>
                 <label className="block text-sm font-medium text-slate-700">
-                  Title
+                  Description
                 </label>
-                <input
-                  type="text"
-                  name="title"
-                  autoFocus
-                  value={form.title}
+                <textarea
+                  name="description"
+                  rows={3}
+                  value={form.description}
                   onChange={(e) =>
-                    setForm((f) => ({ ...f, title: e.target.value }))
+                    setForm((f) => ({ ...f, description: e.target.value }))
                   }
                   className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-800 outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-200"
                 />
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-slate-700">
-                  Author
-                </label>
-                <input
-                  type="text"
-                  name="author"
-                  value={form.author}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, author: e.target.value }))
-                  }
-                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-800 outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-200"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-slate-700">
-                  Category
-                </label>
-                <select
-                  name="category"
-                  value={form.category}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, category: e.target.value }))
-                  }
-                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-800 outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-200"
+              <div className="flex justify-end gap-3 pt-4">
+                <button
+                  type="button"
+                  onClick={requestClose}
+                  disabled={saving}
+                  className="rounded-xl border border-slate-300 px-4 py-2 font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
                 >
-                  <option value="">Select category</option>
-                  {categories.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
+                  Cancel
+                </button>
+
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="rounded-xl bg-slate-800 px-5 py-3 font-semibold text-white shadow-md transition hover:bg-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {saving
+                    ? "Saving..."
+                    : isNew
+                      ? "Add Book"
+                      : "Save Changes"}
+                </button>
               </div>
-
-              <div>
-                <label className="block text-sm font-medium text-slate-700">
-                  Copies
-                </label>
-                <input
-                  type="number"
-                  name="copies"
-                  value={form.copies}
-                  min="1"
-                  onChange={(e) =>
-                    setForm((f) => ({
-                      ...f,
-                      copies: parseInt(e.target.value, 10) || 1,
-                    }))
-                  }
-                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-800 outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-200"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-slate-700">
-                  Year
-                </label>
-                <input
-                  type="number"
-                  name="year"
-                  value={form.year}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, year: e.target.value }))
-                  }
-                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-800 outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-200"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-slate-700">
-                Description
-              </label>
-              <textarea
-                name="description"
-                rows={3}
-                value={form.description}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, description: e.target.value }))
-                }
-                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-800 outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-200"
-              />
-            </div>
-
-            <div className="flex justify-end gap-3 pt-4">
-              <button
-                type="button"
-                onClick={closeForm}
-                disabled={saving}
-                className="rounded-xl border border-slate-300 px-4 py-2 font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
-              >
-                Cancel
-              </button>
-
-              <button
-                type="submit"
-                disabled={saving}
-                className="rounded-xl bg-slate-800 px-5 py-3 font-semibold text-white shadow-md transition hover:bg-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {saving
-                  ? "Saving..."
-                  : isNew
-                    ? "Add Book"
-                    : "Save Changes"}
-              </button>
-            </div>
-          </form>
+            </form>
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        open={confirmDiscard}
+        title="Discard changes?"
+        message="Your unsaved changes will be lost."
+        confirmText="Discard"
+        onConfirm={closeForm}
+        onCancel={() => setConfirmDiscard(false)}
+      />
     </div>
   );
 }

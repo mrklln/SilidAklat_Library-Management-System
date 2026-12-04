@@ -14,4 +14,5 @@ export const adminLinks = [
   { label: "Manage Members", to: "/admin/members", Icon: Users },
   { label: "Borrow Requests", to: "/admin/loans", Icon: ClipboardList },
   { label: "Reports & Settings", to: "/admin/settings", Icon: Settings },
+  { label: "My Profile", to: "/admin/profile", Icon: User },
 ];

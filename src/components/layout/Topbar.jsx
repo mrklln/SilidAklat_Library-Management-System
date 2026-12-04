@@ -23,6 +23,7 @@ function useDismiss(ref, active, onClose) {
 export default function Topbar({
   onMenuClick,
   searchPath = "/member/books",
+  searchPlaceholder = "Search books...",
   profilePath = "/member/profile",
 }) {
   const navigate = useNavigate();
@@ -80,8 +81,8 @@ export default function Topbar({
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search books..."
-          aria-label="Search books"
+          placeholder={searchPlaceholder}
+          aria-label={searchPlaceholder.replace("...", "")}
           className="w-full rounded-xl bg-slate-200/70 py-3 pl-12 pr-4 text-slate-800 outline-none placeholder:text-slate-500 focus:bg-white focus:ring-2 focus:ring-slate-300"
         />
       </form>

@@ -1,30 +1,52 @@
 import { useEffect, useState } from "react";
-import { User, Mail, Save } from "lucide-react";
+import { User, Mail, Phone, Lock, Save } from "lucide-react";
 import InputField from "../../components/auth/InputField";
 import ProfileSkeleton from "../../components/common/ProfileSkeleton";
 import { useAuthStore } from "../../store/useAuthStore";
-import { usersAPI } from "../../api";
 
 function Message({ type, children }) {
   if (!children) return null;
+
   const styles =
     type === "error" ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700";
+
   return (
-    <p role={type === "error" ? "alert" : "status"} className={`rounded-lg px-3 py-2 text-sm ${styles}`}>
+    <p
+      role={type === "error" ? "alert" : "status"}
+      className={`rounded-lg px-3 py-2 text-sm ${styles}`}
+    >
       {children}
     </p>
   );
 }
 
+function Field({ label, children }) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 block text-sm font-medium text-slate-700">
+        {label}
+      </span>
+      {children}
+    </label>
+  );
+}
+
 export default function AdminProfile() {
   const user = useAuthStore((s) => s.user);
+  const updateProfile = useAuthStore((s) => s.updateProfile);
+  const changePassword = useAuthStore((s) => s.changePassword);
+
+  const [loading, setLoading] = useState(true);
+
   const [profile, setProfile] = useState({
     name: user?.name || "",
     email: user?.email || "",
     phone: user?.phone || "",
   });
   const [profileMsg, setProfileMsg] = useState({ type: "", text: "" });
-  const [loading, setLoading] = useState(true);
+
+  const [pw, setPw] = useState({ current: "", next: "", confirm: "" });
+  const [pwMsg, setPwMsg] = useState({ type: "", text: "" });
 
   useEffect(() => {
     const timer = setTimeout(() => setLoading(false), 300);
@@ -41,29 +63,72 @@ export default function AdminProfile() {
     setProfileMsg({ type: "", text: "" });
 
     if (!profile.name.trim() || !profile.email.trim()) {
-      setProfileMsg({ type: "error", text: "Name and email are required." });
+      setProfileMsg({
+        type: "error",
+        text: "Name and email are required.",
+      });
       return;
     }
 
-    try {
-      const result = await usersAPI.updateProfileMe({
-        name: profile.name.trim(),
-        email: profile.email.trim(),
-        phone: profile.phone.trim(),
-      });
-      setProfileMsg({
-        type: "success",
-        text: "Profile updated.",
-      });
+    const result = await updateProfile({
+      name: profile.name.trim(),
+      email: profile.email.trim(),
+      phone: profile.phone.trim(),
+    });
+
+    if (result.ok) {
+      const updated = useAuthStore.getState().user;
       setProfile({
-        name: result.data.user.name,
-        email: result.data.user.email,
-        phone: result.data.user.phone || "",
+        name: updated?.name || "",
+        email: updated?.email || "",
+        phone: updated?.phone || "",
       });
-    } catch (err) {
+      setProfileMsg({ type: "success", text: "Profile updated." });
+    } else {
       setProfileMsg({
         type: "error",
-        text: err.response?.data?.message || "Profile update failed.",
+        text: result.message || "Profile update failed.",
+      });
+    }
+  };
+
+  const handlePassword = async (e) => {
+    e.preventDefault();
+    setPwMsg({ type: "", text: "" });
+
+    if (!pw.current || !pw.next || !pw.confirm) {
+      setPwMsg({
+        type: "error",
+        text: "Please fill in all password fields.",
+      });
+      return;
+    }
+
+    if (pw.next.length < 8) {
+      setPwMsg({
+        type: "error",
+        text: "New password must be at least 8 characters.",
+      });
+      return;
+    }
+
+    if (pw.next !== pw.confirm) {
+      setPwMsg({
+        type: "error",
+        text: "New passwords do not match.",
+      });
+      return;
+    }
+
+    const result = await changePassword(pw.current, pw.next);
+
+    if (result.ok) {
+      setPw({ current: "", next: "", confirm: "" });
+      setPwMsg({ type: "success", text: "Password changed." });
+    } else {
+      setPwMsg({
+        type: "error",
+        text: result.message || "Password change failed.",
       });
     }
   };
@@ -95,45 +160,78 @@ export default function AdminProfile() {
 
         <div className="space-y-5">
           <section className="rounded-2xl bg-white p-6 shadow-sm">
-            <h2 className="text-lg font-bold text-slate-900">Personal Information</h2>
-            <form onSubmit={handleProfile} className="mt-4 space-y-4">
-              <div className="space-y-2">
-                <label className="block">
-                  <span className="mb-1.5 block text-sm font-medium text-slate-700">Full name</span>
-                  <InputField
-                    Icon={User}
-                    name="name"
-                    placeholder="Full Name"
-                    value={profile.name}
-                    onChange={(e) => setProfile((p) => ({ ...p, name: e.target.value }))}
-                    autoComplete="name"
-                  />
-                </label>
-                <label className="block">
-                  <span className="mb-1.5 block text-sm font-medium text-slate-700">Email address</span>
-                  <InputField
-                    Icon={Mail}
-                    type="email"
-                    name="email"
-                    placeholder="Email Address"
-                    value={profile.email}
-                    onChange={(e) => setProfile((p) => ({ ...p, email: e.target.value }))}
-                    autoComplete="email"
-                  />
-                </label>
-                <label className="block">
-                  <span className="mb-1.5 block text-sm font-medium text-slate-700">Contact number (optional)</span>
-                  <InputField
-                    Icon={Mail}
-                    type="tel"
-                    name="phone"
-                    placeholder="Contact Number"
-                    value={profile.phone}
-                    onChange={(e) => setProfile((p) => ({ ...p, phone: e.target.value }))}
-                    autoComplete="tel"
-                  />
-                </label>
-              </div>
+            <h2 className="text-lg font-bold text-slate-900">
+              Personal Information
+            </h2>
+
+            <form
+              onSubmit={handleProfile}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter") return;
+                const form = e.currentTarget;
+                const inputs = Array.from(
+                  form.querySelectorAll("input, select, textarea")
+                );
+                const currentIndex = inputs.indexOf(document.activeElement);
+                if (currentIndex === -1) return;
+                e.preventDefault();
+                if (currentIndex === inputs.length - 1) {
+                  handleProfile(e);
+                } else {
+                  inputs[currentIndex + 1].focus();
+                }
+              }}
+              className="mt-4 space-y-4"
+            >
+              <Field label="Full name">
+                <InputField
+                  Icon={User}
+                  name="name"
+                  placeholder="Full Name"
+                  value={profile.name}
+                  onChange={(e) =>
+                    setProfile((current) => ({
+                      ...current,
+                      name: e.target.value,
+                    }))
+                  }
+                  autoComplete="name"
+                />
+              </Field>
+
+              <Field label="Email address">
+                <InputField
+                  Icon={Mail}
+                  type="email"
+                  name="email"
+                  placeholder="Email Address"
+                  value={profile.email}
+                  onChange={(e) =>
+                    setProfile((current) => ({
+                      ...current,
+                      email: e.target.value,
+                    }))
+                  }
+                  autoComplete="email"
+                />
+              </Field>
+
+              <Field label="Contact number (optional)">
+                <InputField
+                  Icon={Phone}
+                  type="tel"
+                  name="phone"
+                  placeholder="Contact Number"
+                  value={profile.phone}
+                  onChange={(e) =>
+                    setProfile((current) => ({
+                      ...current,
+                      phone: e.target.value,
+                    }))
+                  }
+                  autoComplete="tel"
+                />
+              </Field>
 
               <Message type={profileMsg.type}>{profileMsg.text}</Message>
 
@@ -143,6 +241,92 @@ export default function AdminProfile() {
                 className="inline-flex items-center gap-2 rounded-xl bg-slate-800 px-5 py-3 font-semibold text-white shadow-md transition hover:bg-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Save className="h-5 w-5" /> Save Changes
+              </button>
+            </form>
+          </section>
+
+          <section className="rounded-2xl bg-white p-6 shadow-sm">
+            <h2 className="text-lg font-bold text-slate-900">
+              Change Password
+            </h2>
+
+            <form
+              onSubmit={handlePassword}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter") return;
+                const form = e.currentTarget;
+                const inputs = Array.from(
+                  form.querySelectorAll("input, select, textarea")
+                );
+                const currentIndex = inputs.indexOf(document.activeElement);
+                if (currentIndex === -1) return;
+                e.preventDefault();
+                if (currentIndex === inputs.length - 1) {
+                  handlePassword(e);
+                } else {
+                  inputs[currentIndex + 1].focus();
+                }
+              }}
+              className="mt-4 space-y-4"
+            >
+              <Field label="Current password">
+                <InputField
+                  Icon={Lock}
+                  type="password"
+                  name="current"
+                  placeholder="Current Password"
+                  value={pw.current}
+                  onChange={(e) =>
+                    setPw((current) => ({
+                      ...current,
+                      current: e.target.value,
+                    }))
+                  }
+                  autoComplete="current-password"
+                />
+              </Field>
+
+              <Field label="New password">
+                <InputField
+                  Icon={Lock}
+                  type="password"
+                  name="next"
+                  placeholder="New Password"
+                  value={pw.next}
+                  onChange={(e) =>
+                    setPw((current) => ({
+                      ...current,
+                      next: e.target.value,
+                    }))
+                  }
+                  autoComplete="new-password"
+                />
+              </Field>
+
+              <Field label="Confirm new password">
+                <InputField
+                  Icon={Lock}
+                  type="password"
+                  name="confirm"
+                  placeholder="Confirm New Password"
+                  value={pw.confirm}
+                  onChange={(e) =>
+                    setPw((current) => ({
+                      ...current,
+                      confirm: e.target.value,
+                    }))
+                  }
+                  autoComplete="new-password"
+                />
+              </Field>
+
+              <Message type={pwMsg.type}>{pwMsg.text}</Message>
+
+              <button
+                type="submit"
+                className="inline-flex items-center gap-2 rounded-xl bg-slate-800 px-5 py-3 font-semibold text-white shadow-md transition hover:bg-slate-900"
+              >
+                <Lock className="h-5 w-5" /> Update Password
               </button>
             </form>
           </section>
