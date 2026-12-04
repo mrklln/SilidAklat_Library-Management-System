@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { Star, ArrowRight } from "lucide-react";
-import { coverColor } from "../../store/useBookStore";
+import BookCover from "../common/BookCover";
 
 export default function RecommendedBooks({ books = [] }) {
   return (
@@ -25,15 +25,11 @@ export default function RecommendedBooks({ books = [] }) {
         <div className="mt-4 grid grid-cols-3 gap-3">
           {books.map((book) => (
             <div key={book.id} className="text-center">
-              {book.cover ? (
-                <img src={book.cover} alt="" className="mx-auto aspect-[2/3] w-full rounded-lg object-cover shadow" />
-              ) : (
-                <div
-                  className={`mx-auto flex aspect-[2/3] w-full items-end rounded-lg p-2 text-left text-xs font-bold text-white shadow ${coverColor(book.category)}`}
-                >
-                  {book.title}
-                </div>
-              )}
+              <BookCover
+                book={book}
+                className="mx-auto aspect-[2/3] w-full rounded-lg shadow"
+                textClassName="p-2 text-left text-xs font-bold"
+              />
               <p className="mt-2 text-sm font-bold leading-tight text-slate-900">{book.title}</p>
               <p className="text-xs text-slate-500">{book.author}</p>
               <Link

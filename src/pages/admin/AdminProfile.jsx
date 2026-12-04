@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { User, Mail, Save } from "lucide-react";
 import InputField from "../../components/auth/InputField";
+import ProfileSkeleton from "../../components/common/ProfileSkeleton";
 import { useAuthStore } from "../../store/useAuthStore";
 import { usersAPI } from "../../api";
 
@@ -23,6 +24,12 @@ export default function AdminProfile() {
     phone: user?.phone || "",
   });
   const [profileMsg, setProfileMsg] = useState({ type: "", text: "" });
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setLoading(false), 300);
+    return () => clearTimeout(timer);
+  }, []);
 
   const unchanged =
     profile.name === (user?.name || "") &&
@@ -62,6 +69,10 @@ export default function AdminProfile() {
   };
 
   const initial = (user?.name || "?").charAt(0).toUpperCase();
+
+  if (loading) {
+    return <ProfileSkeleton />;
+  }
 
   return (
     <div className="space-y-5">

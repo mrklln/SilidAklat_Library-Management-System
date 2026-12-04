@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { User, Mail, Phone, Lock, Save } from "lucide-react";
 import InputField from "../../components/auth/InputField";
+import ProfileSkeleton from "../../components/common/ProfileSkeleton";
 import { useAuthStore } from "../../store/useAuthStore";
 
 function Message({ type, children }) {
@@ -27,6 +28,13 @@ export default function MemberProfile() {
   const user = useAuthStore((s) => s.user);
   const updateProfile = useAuthStore((s) => s.updateProfile);
   const changePassword = useAuthStore((s) => s.changePassword);
+
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setLoading(false), 300);
+    return () => clearTimeout(timer);
+  }, []);
 
   // profile form
   const [profile, setProfile] = useState({
@@ -94,6 +102,10 @@ export default function MemberProfile() {
   };
 
   const initial = (user?.name || "?").charAt(0).toUpperCase();
+
+  if (loading) {
+    return <ProfileSkeleton />;
+  }
 
   return (
     <div className="space-y-5">

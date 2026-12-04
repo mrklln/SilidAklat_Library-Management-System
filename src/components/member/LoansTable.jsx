@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { History, ArrowRight } from "lucide-react";
+import BookCover from "../common/BookCover";
 
 // Statuses from the flowchart: Pending (waiting for admin), Borrowed (approved), Returned, Overdue.
 const statusStyles = {
@@ -48,11 +49,11 @@ export default function LoansTable({ loans = [] }) {
                 <tr key={loan.id}>
                   <td className="px-3 py-3">
                     <div className="flex items-center gap-3">
-                      {loan.cover ? (
-                        <img src={loan.cover} alt="" className="h-10 w-7 shrink-0 rounded object-cover" />
-                      ) : (
-                        <span className="h-10 w-7 shrink-0 rounded bg-slate-300" />
-                      )}
+                      <BookCover
+                        book={loan}
+                        className="h-10 w-7 shrink-0 rounded"
+                        showTitle={false}
+                      />
                       <span className="font-medium text-slate-900">{loan.title}</span>
                     </div>
                   </td>

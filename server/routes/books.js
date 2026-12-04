@@ -63,13 +63,14 @@ router.post("/", async (req, res) => {
 });
 
 router.put("/:id", async (req, res) => {
-  const existing = await queryOne("SELECT id FROM books WHERE id = ?", [req.params.id]);
+  const existing = await queryOne("SELECT id, cover_url FROM books WHERE id = ?", [req.params.id]);
   if (!existing) return res.status(404).json({ message: "Book not found" });
 
   const { title, author, category, copies, year, description, cover_url } = req.body || {};
+  const nextCover = cover_url === undefined ? existing.cover_url : cover_url || null;
   await queryRun(
     "UPDATE books SET title = ?, author = ?, category = ?, copies = ?, year = ?, description = ?, cover_url = ? WHERE id = ?",
-    [title, author, category, parseInt(copies) || 1, year || null, description || null, cover_url || null, req.params.id]
+    [title, author, category, parseInt(copies) || 1, year || null, description || null, nextCover, req.params.id]
   );
   const book = await queryOne("SELECT * FROM books WHERE id = ?", [req.params.id]);
   res.json(book);

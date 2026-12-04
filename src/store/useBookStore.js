@@ -11,6 +11,7 @@ export const useBookStore = create((set) => ({
       const result = await booksAPI.list();
       const books = result.data.map((b) => ({
         ...b,
+        cover: b.cover ?? b.coverUrl ?? b.cover_url ?? "",
         copies: b.copies ?? 1,
         available: b.available ?? b.copies,
       }));

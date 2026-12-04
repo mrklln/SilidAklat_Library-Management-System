@@ -1,25 +1,26 @@
 
-import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, BookPlus } from "lucide-react";
 import ConfirmModal from "../../components/common/ConfirmModal";
+import BookDetailsSkeleton from "../../components/common/BookDetailsSkeleton";
+import BookCover from "../../components/common/BookCover";
 import { useAuthStore } from "../../store/useAuthStore";
 import {
   useBookStore,
   availableCopies,
-  coverColor,
 } from "../../store/useBookStore";
 import { useLoanStore, BORROW_OPTIONS } from "../../store/useLoanStore";
 import { useNotificationStore } from "../../store/useNotificationStore";
 
 export default function BookDetails() {
   const { id } = useParams();
-  const navigate = useNavigate();
 
   const user = useAuthStore((s) => s.user);
   const book = useBookStore((s) =>
     s.books.find((b) => String(b.id) === id)
   );
+  const fetchBooks = useBookStore((s) => s.fetchBooks);
   const loans = useLoanStore((s) => s.loans);
   const requestBorrow = useLoanStore((s) => s.requestBorrow);
   const addNotification = useNotificationStore((s) => s.add);
@@ -27,6 +28,27 @@ export default function BookDetails() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [error, setError] = useState("");
   const [borrowDays, setBorrowDays] = useState(14);
+  const [fetchDone, setFetchDone] = useState(false);
+
+  useEffect(() => {
+    if (book) return;
+
+    let cancelled = false;
+
+    fetchBooks()
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setFetchDone(true);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [book, fetchBooks]);
+
+  if (!book && !fetchDone) {
+    return <BookDetailsSkeleton />;
+  }
 
   if (!book) {
     return (
@@ -95,19 +117,11 @@ export default function BookDetails() {
       </Link>
 
       <section className="grid gap-6 rounded-2xl bg-white p-6 shadow-sm md:grid-cols-[14rem_1fr]">
-        {book.cover ? (
-          <img
-            src={book.cover}
-            alt=""
-            className="aspect-[2/3] w-full max-w-[14rem] rounded-xl object-cover"
-          />
-        ) : (
-          <div
-            className={`flex aspect-[2/3] w-full max-w-[14rem] items-end rounded-xl p-4 text-lg font-bold leading-tight text-white ${coverColor(book.category)}`}
-          >
-            {book.title}
-          </div>
-        )}
+        <BookCover
+          book={book}
+          className="aspect-[2/3] w-full max-w-[14rem] rounded-xl"
+          textClassName="p-4 text-lg font-bold leading-tight"
+        />
 
         <div>
           <span className="rounded-full bg-indigo-100 px-3 py-1 text-xs font-semibold text-indigo-700">

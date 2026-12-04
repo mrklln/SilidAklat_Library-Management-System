@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600" role="img" aria-label="The Pragmatic Programmer by Andrew Hunt and David Thomas">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#082f49"/>
+      <stop offset="1" stop-color="#0369a1"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="600" fill="url(#bg)"/>
+  <circle cx="336" cy="96" r="128" fill="#ffffff" opacity="0.07"/>
+  <circle cx="36" cy="548" r="168" fill="#ffffff" opacity="0.05"/>
+  <rect x="36" y="36" width="328" height="528" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/>
+  <text x="56" y="92" fill="#ffffff" opacity="0.72" font-family="Helvetica, Arial, sans-serif" font-size="15" letter-spacing="4">TECHNOLOGY</text>
+  <text x="56" y="188" fill="#ffffff" font-family="Georgia, 'Times New Roman', serif" font-size="42" font-weight="700">The</text>
+  <text x="56" y="244" fill="#ffffff" font-family="Georgia, 'Times New Roman', serif" font-size="42" font-weight="700">Pragmatic</text>
+  <text x="56" y="300" fill="#ffffff" font-family="Georgia, 'Times New Roman', serif" font-size="42" font-weight="700">Programmer</text>
+  <line x1="58" y1="336" x2="150" y2="336" stroke="#ffffff" stroke-opacity="0.55" stroke-width="3"/>
+  <text x="56" y="378" fill="#ffffff" opacity="0.9" font-family="Helvetica, Arial, sans-serif" font-size="16">Andrew Hunt &amp; David Thomas</text>
+  <text x="56" y="540" fill="#ffffff" opacity="0.5" font-family="Helvetica, Arial, sans-serif" font-size="13" letter-spacing="3">LIBRARY</text>
+</svg>

@@ -4,9 +4,61 @@ import { Search, X, LogIn, UserPlus, ArrowRight } from "lucide-react";
 import PublicLayout from "../components/layout/PublicLayout";
 import PageBanner from "../components/layout/PageBanner";
 import BookCard from "../components/member/BookCard";
+import BookCover from "../components/common/BookCover";
 import { useAuthStore } from "../store/useAuthStore";
-import { useBookStore, availableCopies, coverColor } from "../store/useBookStore";
+import { useBookStore, availableCopies } from "../store/useBookStore";
 import { useLoanStore } from "../store/useLoanStore";
+
+
+
+function BookGridSkeleton() {
+  return (
+    <div className="animate-pulse">
+      {/* Page banner placeholder */}
+      <div className="h-40 bg-slate-200" />
+
+      <div className="mx-auto max-w-7xl space-y-5 px-6 py-10">
+        {/* Search and filter placeholder */}
+        <section className="space-y-4 rounded-2xl bg-white p-5 shadow-sm">
+          <div className="h-12 rounded-xl bg-slate-200" />
+
+          <div className="flex flex-wrap gap-2">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div
+                key={i}
+                className="h-8 w-20 rounded-full bg-slate-200"
+              />
+            ))}
+          </div>
+
+          <div className="flex justify-between">
+            <div className="h-4 w-28 rounded bg-slate-200" />
+            <div className="h-4 w-16 rounded bg-slate-200" />
+          </div>
+        </section>
+
+        {/* Book cards placeholder */}
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          {Array.from({ length: 10 }).map((_, i) => (
+            <div
+              key={i}
+              className="overflow-hidden rounded-xl bg-white p-3 shadow-sm"
+            >
+              <div className="aspect-[2/3] rounded-lg bg-slate-200" />
+
+              <div className="mt-3 space-y-2">
+                <div className="h-4 w-4/5 rounded bg-slate-200" />
+                <div className="h-3 w-3/5 rounded bg-slate-200" />
+                <div className="h-8 rounded-lg bg-slate-200" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 
 function BookModal({ book, available, user, onClose }) {
   useEffect(() => {
@@ -28,13 +80,11 @@ function BookModal({ book, available, user, onClose }) {
         </button>
 
         <div className="grid gap-5 sm:grid-cols-[10rem_1fr]">
-          {book.cover ? (
-            <img src={book.cover} alt="" className="aspect-[2/3] w-40 rounded-xl object-cover" />
-          ) : (
-            <div className={`flex aspect-[2/3] w-40 items-end rounded-xl p-3 text-sm font-bold leading-tight text-white ${coverColor(book.category)}`}>
-              {book.title}
-            </div>
-          )}
+          <BookCover
+            book={book}
+            className="aspect-[2/3] w-40 rounded-xl"
+            textClassName="p-3 text-sm font-bold leading-tight"
+          />
 
           <div>
             <span className="rounded-full bg-indigo-100 px-3 py-1 text-xs font-semibold text-indigo-700">{book.category}</span>
@@ -120,9 +170,7 @@ export default function BrowseBooksPage() {
   if (loading) {
     return (
       <PublicLayout>
-        <div className="py-20 text-center">
-          <p className="text-slate-500">Loading...</p>
-        </div>
+        <BookGridSkeleton />
       </PublicLayout>
     );
   }

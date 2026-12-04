@@ -3,6 +3,7 @@ import { BookOpen, Users, ClipboardList, Calendar, CreditCard } from "lucide-rea
 import { useAuthStore } from "../../store/useAuthStore";
 import { reportsAPI } from "../../api";
 import WelcomeBanner from "../../components/member/WelcomeBanner";
+import DashboardSkeleton from "../../components/common/DashboardSkeleton";
 
 const statCards = [
   { Icon: BookOpen, label: "Total Books", key: "total_books", tone: "slate" },
@@ -25,11 +26,7 @@ export default function AdminDashboard() {
   }, []);
 
   if (loading) {
-    return (
-      <div className="py-10 text-center">
-        <p className="text-slate-500">Loading dashboard...</p>
-      </div>
-    );
+    return <DashboardSkeleton />;
   }
 
   return (

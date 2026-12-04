@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600" role="img" aria-label="A Brief History of Time by Stephen Hawking">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#042f2e"/>
+      <stop offset="1" stop-color="#0f766e"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="600" fill="url(#bg)"/>
+  <circle cx="320" cy="140" r="140" fill="#ffffff" opacity="0.07"/>
+  <circle cx="90" cy="520" r="170" fill="#ffffff" opacity="0.05"/>
+  <rect x="36" y="36" width="328" height="528" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/>
+  <text x="56" y="92" fill="#ffffff" opacity="0.72" font-family="Helvetica, Arial, sans-serif" font-size="15" letter-spacing="4">SCIENCE</text>
+  <text x="56" y="190" fill="#ffffff" font-family="Georgia, 'Times New Roman', serif" font-size="44" font-weight="700">A Brief</text>
+  <text x="56" y="246" fill="#ffffff" font-family="Georgia, 'Times New Roman', serif" font-size="44" font-weight="700">History</text>
+  <text x="56" y="302" fill="#ffffff" font-family="Georgia, 'Times New Roman', serif" font-size="44" font-weight="700">of Time</text>
+  <line x1="58" y1="338" x2="150" y2="338" stroke="#ffffff" stroke-opacity="0.55" stroke-width="3"/>
+  <text x="56" y="380" fill="#ffffff" opacity="0.9" font-family="Helvetica, Arial, sans-serif" font-size="18">Stephen Hawking</text>
+  <text x="56" y="540" fill="#ffffff" opacity="0.5" font-family="Helvetica, Arial, sans-serif" font-size="13" letter-spacing="3">LIBRARY</text>
+</svg>

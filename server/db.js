@@ -162,18 +162,18 @@ CREATE TABLE IF NOT EXISTS fine_payments (
 `;
 
 const SEED_BOOKS = [
-  { title: "Clean Code", author: "Robert C. Martin", category: "Technology", copies: 3, year: 2008, description: "A handbook of agile software craftsmanship that shows how to write code that is easy to read and maintain." },
-  { title: "Atomic Habits", author: "James Clear", category: "Self-Help", copies: 4, year: 2018, description: "A practical guide to building good habits and breaking bad ones through small, steady changes." },
-  { title: "The Great Gatsby", author: "F. Scott Fitzgerald", category: "Fiction", copies: 2, year: 1925, description: "A story of wealth, love and the American dream in the Jazz Age." },
-  { title: "Dune", author: "Frank Herbert", category: "Science Fiction", copies: 2, year: 1965, description: "On the desert planet Arrakis, a young heir is drawn into a struggle over the most valuable resource in the universe." },
-  { title: "Project Hail Mary", author: "Andy Weir", category: "Science Fiction", copies: 1, year: 2021, description: "A lone astronaut wakes up on a spaceship with no memory and must save humanity." },
-  { title: "1984", author: "George Orwell", category: "Fiction", copies: 3, year: 1949, description: "A classic novel about surveillance, propaganda and the loss of individual freedom." },
-  { title: "A Brief History of Time", author: "Stephen Hawking", category: "Science", copies: 2, year: 1988, description: "An accessible tour of black holes, the Big Bang and the nature of time." },
-  { title: "Sapiens", author: "Yuval Noah Harari", category: "History", copies: 3, year: 2011, description: "A sweeping history of humankind, from early humans to the modern age." },
-  { title: "The Pragmatic Programmer", author: "Andrew Hunt and David Thomas", category: "Technology", copies: 2, year: 1999, description: "Practical advice for developers on tools, habits and ways of thinking." },
-  { title: "Noli Me Tangere", author: "Jose Rizal", category: "Fiction", copies: 5, year: 1887, description: "Rizal's novel about colonial Philippine society and the need for reform." },
-  { title: "Rich Dad Poor Dad", author: "Robert T. Kiyosaki", category: "Business", copies: 3, year: 1997, description: "Lessons on money and investing drawn from two very different father figures." },
-  { title: "The Hobbit", author: "J.R.R. Tolkien", category: "Fantasy", copies: 3, year: 1937, description: "Bilbo Baggins leaves his quiet home for an adventure with dwarves and a dragon." },
+  { title: "Clean Code", author: "Robert C. Martin", category: "Technology", copies: 3, year: 2008, description: "A handbook of agile software craftsmanship that shows how to write code that is easy to read and maintain.", coverUrl: "/covers/clean-code.svg" },
+  { title: "Atomic Habits", author: "James Clear", category: "Self-Help", copies: 4, year: 2018, description: "A practical guide to building good habits and breaking bad ones through small, steady changes.", coverUrl: "/covers/atomic-habits.svg" },
+  { title: "The Great Gatsby", author: "F. Scott Fitzgerald", category: "Fiction", copies: 2, year: 1925, description: "A story of wealth, love and the American dream in the Jazz Age.", coverUrl: "/covers/the-great-gatsby.svg" },
+  { title: "Dune", author: "Frank Herbert", category: "Science Fiction", copies: 2, year: 1965, description: "On the desert planet Arrakis, a young heir is drawn into a struggle over the most valuable resource in the universe.", coverUrl: "/covers/dune.svg" },
+  { title: "Project Hail Mary", author: "Andy Weir", category: "Science Fiction", copies: 1, year: 2021, description: "A lone astronaut wakes up on a spaceship with no memory and must save humanity.", coverUrl: "/covers/project-hail-mary.svg" },
+  { title: "1984", author: "George Orwell", category: "Fiction", copies: 3, year: 1949, description: "A classic novel about surveillance, propaganda and the loss of individual freedom.", coverUrl: "/covers/1984.svg" },
+  { title: "A Brief History of Time", author: "Stephen Hawking", category: "Science", copies: 2, year: 1988, description: "An accessible tour of black holes, the Big Bang and the nature of time.", coverUrl: "/covers/a-brief-history-of-time.svg" },
+  { title: "Sapiens", author: "Yuval Noah Harari", category: "History", copies: 3, year: 2011, description: "A sweeping history of humankind, from early humans to the modern age.", coverUrl: "/covers/sapiens.svg" },
+  { title: "The Pragmatic Programmer", author: "Andrew Hunt and David Thomas", category: "Technology", copies: 2, year: 1999, description: "Practical advice for developers on tools, habits and ways of thinking.", coverUrl: "/covers/the-pragmatic-programmer.svg" },
+  { title: "Noli Me Tangere", author: "Jose Rizal", category: "Fiction", copies: 5, year: 1887, description: "Rizal's novel about colonial Philippine society and the need for reform.", coverUrl: "/covers/noli-me-tangere.svg" },
+  { title: "Rich Dad Poor Dad", author: "Robert T. Kiyosaki", category: "Business", copies: 3, year: 1997, description: "Lessons on money and investing drawn from two very different father figures.", coverUrl: "/covers/rich-dad-poor-dad.svg" },
+  { title: "The Hobbit", author: "J.R.R. Tolkien", category: "Fantasy", copies: 3, year: 1937, description: "Bilbo Baggins leaves his quiet home for an adventure with dwarves and a dragon.", coverUrl: "/covers/the-hobbit.svg" },
 ];
 
 function nowISO() {
@@ -259,7 +259,7 @@ export async function initDB() {
                 b.copies,
                 b.year,
                 b.description,
-                null,
+                b.coverUrl,
                 new Date().toISOString(),
               ]
             );
@@ -269,6 +269,20 @@ export async function initDB() {
         }
       } catch (seedErr) {
         console.error("Book seed error:", seedErr.message);
+      }
+
+      // Backfill covers for books seeded before covers existed
+      try {
+        for (const b of SEED_BOOKS) {
+          if (!b.coverUrl) continue;
+
+          await pgPool.query(
+            "UPDATE books SET cover_url = $1 WHERE title = $2 AND (cover_url IS NULL OR cover_url = '')",
+            [b.coverUrl, b.title]
+          );
+        }
+      } catch (seedErr) {
+        console.error("Cover backfill error:", seedErr.message);
       }
 
       // Seed settings
@@ -369,7 +383,7 @@ export async function initDB() {
               b.copies,
               b.year,
               b.description,
-              null,
+              b.coverUrl,
               now,
             ]
           );
@@ -379,6 +393,20 @@ export async function initDB() {
       }
     } catch (seedErr) {
       console.error("Book seed error:", seedErr.message);
+    }
+
+    // Backfill covers for books seeded before covers existed
+    try {
+      for (const b of SEED_BOOKS) {
+        if (!b.coverUrl) continue;
+
+        await queryRun(
+          "UPDATE books SET cover_url = ? WHERE title = ? AND (cover_url IS NULL OR cover_url = '')",
+          [b.coverUrl, b.title]
+        );
+      }
+    } catch (seedErr) {
+      console.error("Cover backfill error:", seedErr.message);
     }
 
     // Always seed settings if empty

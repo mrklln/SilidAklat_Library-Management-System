@@ -10,6 +10,7 @@ import { finesAPI } from "../../api";
 import { useAuthStore } from "../../store/useAuthStore";
 import { useBookStore, availableCopies } from "../../store/useBookStore";
 import { useLoanStore, displayStatus, daysOverdue } from "../../store/useLoanStore";
+import DashboardSkeleton from "../../components/common/DashboardSkeleton";
 
 const quickActions = [
   { to: "/member/books", Icon: Library, title: "Browse Books", text: "Find your next read" },
@@ -84,6 +85,7 @@ export default function MemberDashboard() {
           id: l.id,
           title: l.title,
           author: l.author,
+          category: l.category,
           cover: l.cover,
           borrowed: fmt(l.borrowedAt),
           due: fmt(l.dueDate),
@@ -119,11 +121,7 @@ export default function MemberDashboard() {
   }, [books, allLoans, myLoans]);
 
   if (loading) {
-    return (
-      <div className="py-20 text-center">
-        <p className="text-slate-500">Loading...</p>
-      </div>
-    );
+    return <DashboardSkeleton />;
   }
 
   if (error) {

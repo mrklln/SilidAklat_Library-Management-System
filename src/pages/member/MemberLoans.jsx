@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Undo2, Library } from "lucide-react";
 import ConfirmModal from "../../components/common/ConfirmModal";
+import BookCover from "../../components/common/BookCover";
 import { useAuthStore } from "../../store/useAuthStore";
 import {
   useLoanStore,
@@ -28,16 +29,95 @@ const formatDate = (d) =>
 
 const peso = (n) => `₱${n.toLocaleString()}`;
 
+function MemberLoansSkeleton() {
+  return (
+    <div className="animate-pulse space-y-5">
+      {/* Page heading */}
+      <div className="space-y-2">
+        <div className="h-7 w-56 rounded-lg bg-slate-200" />
+        <div className="h-4 w-72 max-w-full rounded bg-slate-200" />
+      </div>
+
+      {/* Table container */}
+      <section className="rounded-2xl bg-white p-5 shadow-sm">
+        {/* Status tabs */}
+        <div className="flex flex-wrap gap-2">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <div
+              key={i}
+              className="h-8 w-20 rounded-full bg-slate-200"
+            />
+          ))}
+        </div>
+
+        {/* Table */}
+        <div className="mt-5 space-y-4">
+          {/* Table header */}
+          <div className="h-10 rounded-lg bg-slate-200" />
+
+          {/* Table rows */}
+          {Array.from({ length: 5 }).map((_, i) => (
+            <div
+              key={i}
+              className="flex items-center gap-4 border-b border-slate-100 py-4"
+            >
+              <div className="h-12 w-10 shrink-0 rounded bg-slate-200" />
+
+              <div className="flex-1 space-y-2">
+                <div className="h-4 w-32 rounded bg-slate-200" />
+                <div className="h-3 w-24 rounded bg-slate-200" />
+              </div>
+
+              <div className="hidden h-4 w-20 rounded bg-slate-200 sm:block" />
+              <div className="hidden h-4 w-20 rounded bg-slate-200 md:block" />
+              <div className="h-6 w-20 rounded-full bg-slate-200" />
+              <div className="h-8 w-16 rounded-lg bg-slate-200" />
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+
 export default function MemberLoans() {
   const user = useAuthStore((s) => s.user);
   const allLoans = useLoanStore((s) => s.loans);
   const returnBook = useLoanStore((s) => s.returnBook);
   const fetchLoans = useLoanStore((s) => s.fetchLoans);
   const addNotification = useNotificationStore((s) => s.add);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    if (user) fetchLoans({ user_id: user.id });
-  }, [user, fetchLoans]);
+  let cancelled = false;
+
+  const loadLoans = async () => {
+    try {
+      setLoading(true);
+      setError("");
+
+      if (user) {
+        await fetchLoans({ user_id: user.id });
+      }
+    } catch (err) {
+      if (!cancelled) {
+        setError(err.message || "Failed to load loans.");
+      }
+    } finally {
+      if (!cancelled) {
+        setLoading(false);
+      }
+    }
+  };
+
+  loadLoans();
+
+  return () => {
+    cancelled = true;
+  };
+}, [user, fetchLoans]);
 
   const [tab, setTab] = useState("All");
   const [returning, setReturning] = useState(null); // the loan being returned
@@ -74,6 +154,24 @@ export default function MemberLoans() {
     }
     setReturning(null);
   };
+
+  if (loading) {
+  return <MemberLoansSkeleton />;
+}
+
+if (error) {
+  return (
+    <div className="py-20 text-center">
+      <p className="text-red-600">{error}</p>
+      <button
+        onClick={() => window.location.reload()}
+        className="mt-4 rounded-xl bg-slate-800 px-4 py-2 font-medium text-white hover:bg-slate-900"
+      >
+        Retry
+      </button>
+    </div>
+  );
+}
 
   return (
     <div className="space-y-5">
@@ -148,11 +246,11 @@ export default function MemberLoans() {
                     <tr key={loan.id}>
                       <td className="px-3 py-3">
                         <div className="flex items-center gap-3">
-                          {loan.cover ? (
-                            <img src={loan.cover} alt="" className="h-10 w-7 shrink-0 rounded object-cover" />
-                          ) : (
-                            <span className="h-10 w-7 shrink-0 rounded bg-slate-300" />
-                          )}
+                          <BookCover
+                            book={loan}
+                            className="h-10 w-7 shrink-0 rounded"
+                            showTitle={false}
+                          />
                           <span>
                             <span className="block font-medium text-slate-900">{loan.title}</span>
                             <span className="block text-xs text-slate-500">{loan.author}</span>

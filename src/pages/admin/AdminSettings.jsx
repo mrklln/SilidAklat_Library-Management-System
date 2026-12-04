@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Save } from "lucide-react";
 import { reportsAPI } from "../../api";
+import SettingsSkeleton from "../../components/common/SettingsSkeleton";
 
 export default function AdminSettings() {
   const [settings, setSettings] = useState({ loan_days: 14, fine_per_day: 5 });
@@ -82,6 +83,10 @@ export default function AdminSettings() {
       setSaving(false);
     }
   };
+
+  if (loading) {
+    return <SettingsSkeleton />;
+  }
 
   return (
     <div className="space-y-5">

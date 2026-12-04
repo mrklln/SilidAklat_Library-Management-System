@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { UserPlus } from "lucide-react";
 import { usersAPI } from "../../api";
+import TableSkeleton from "../../components/common/TableSkeleton";
 import {
   useAuthStore,
   isSuperAdmin,
@@ -146,13 +147,7 @@ export default function AdminMembers() {
   };
 
   if (loading) {
-    return (
-      <div className="py-10 text-center">
-        <p className="text-slate-500">
-          Loading members...
-        </p>
-      </div>
-    );
+    return <TableSkeleton showTitle showSubtitle columns={4} rows={6} />;
   }
 
   return (

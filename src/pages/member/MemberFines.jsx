@@ -21,6 +21,66 @@ const emptyData = {
   estimated_total: 0,
 };
 
+function MemberFinesSkeleton() {
+  return (
+    <div className="animate-pulse space-y-5">
+      {/* Page heading */}
+      <div className="space-y-2">
+        <div className="h-7 w-40 rounded-lg bg-slate-200" />
+        <div className="h-4 w-80 max-w-full rounded bg-slate-200" />
+      </div>
+
+      {/* Summary cards */}
+      <div className="grid gap-4 sm:grid-cols-3">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <div key={i} className="rounded-xl bg-white p-5 shadow-sm">
+            <div className="h-4 w-32 rounded bg-slate-200" />
+            <div className="mt-5 h-7 w-24 rounded bg-slate-200" />
+          </div>
+        ))}
+      </div>
+
+      {/* Currently overdue */}
+      <section className="rounded-2xl bg-amber-50 p-5">
+        <div className="h-6 w-48 rounded bg-amber-200" />
+        <div className="mt-3 h-4 w-72 max-w-full rounded bg-amber-200" />
+
+        <div className="mt-5 space-y-4">
+          {Array.from({ length: 2 }).map((_, i) => (
+            <div key={i} className="flex items-center gap-4 border-b border-amber-200 py-4">
+              <div className="h-4 flex-1 rounded bg-amber-200" />
+              <div className="h-4 w-24 rounded bg-amber-200" />
+              <div className="h-4 w-20 rounded bg-amber-200" />
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Unpaid fines table */}
+      <section className="rounded-2xl bg-white p-5 shadow-sm">
+        <div className="h-6 w-36 rounded bg-slate-200" />
+        <div className="mt-2 h-4 w-64 rounded bg-slate-200" />
+
+        <div className="mt-5 space-y-4">
+          <div className="h-10 rounded-lg bg-slate-200" />
+
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="flex items-center gap-4 border-b border-slate-100 py-4">
+              <div className="flex-1 space-y-2">
+                <div className="h-4 w-32 rounded bg-slate-200" />
+                <div className="h-3 w-24 rounded bg-slate-200" />
+              </div>
+              <div className="h-4 w-20 rounded bg-slate-200" />
+              <div className="h-4 w-16 rounded bg-slate-200" />
+              <div className="h-8 w-20 rounded-lg bg-slate-200" />
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
 export default function MemberFines() {
   const [data, setData] = useState(emptyData);
   const [loading, setLoading] = useState(true);
@@ -81,11 +141,7 @@ export default function MemberFines() {
   const hasFines = data.fines.length > 0 || data.estimated_fines.length > 0;
 
   if (loading) {
-    return (
-      <div className="py-20 text-center">
-        <p className="text-slate-500">Loading fines...</p>
-      </div>
-    );
+    return <MemberFinesSkeleton />;
   }
 
   return (

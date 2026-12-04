@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { coverColor } from "../../store/useBookStore";
+import BookCover from "../common/BookCover";
 
 export default function BookCard({ book, available, onSelect }) {
   const inStock = available > 0;
@@ -8,15 +8,11 @@ export default function BookCard({ book, available, onSelect }) {
 
   const inner = (
     <>
-      {book.cover ? (
-        <img src={book.cover} alt="" className="aspect-[2/3] w-full rounded-xl object-cover" />
-      ) : (
-        <div
-          className={`flex aspect-[2/3] w-full items-end rounded-xl p-3 text-sm font-bold leading-tight text-white ${coverColor(book.category)}`}
-        >
-          {book.title}
-        </div>
-      )}
+      <BookCover
+        book={book}
+        className="aspect-[2/3] w-full rounded-xl"
+        textClassName="p-3 text-sm font-bold leading-tight"
+      />
 
       <div className="mt-3 flex flex-1 flex-col">
         <h3 className="font-bold leading-tight text-slate-900 group-hover:underline">{book.title}</h3>

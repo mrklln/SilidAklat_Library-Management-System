@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLoanStore } from "../../store/useLoanStore";
 import { useAuthStore } from "../../store/useAuthStore";
-import { reportsAPI } from "../../api";
+import TableSkeleton from "../../components/common/TableSkeleton";
 
 const TABS = ["All", "Pending", "Borrowed", "Returned", "Overdue"];
 
@@ -28,9 +28,24 @@ export default function AdminLoans() {
   const [tab, setTab] = useState("All");
   const [acting, setActing] = useState(null);
   const [msg, setMsg] = useState({ type: "", text: "" });
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (user) fetchLoans();
+    let cancelled = false;
+
+    const loadLoans = async () => {
+      try {
+        if (user) await fetchLoans();
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
+    loadLoans();
+
+    return () => {
+      cancelled = true;
+    };
   }, [user, fetchLoans]);
 
   const loans = useMemo(
@@ -76,6 +91,10 @@ export default function AdminLoans() {
       setActing(null);
     }
   };
+
+  if (loading) {
+    return <TableSkeleton showTitle showSubtitle tabs={5} columns={6} rows={6} />;
+  }
 
   return (
     <div className="space-y-5">

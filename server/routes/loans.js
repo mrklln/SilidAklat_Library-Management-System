@@ -45,7 +45,7 @@ router.get("/", async (req, res) => {
     const status = req.query.status;
 
     let sql =
-      "SELECT l.*, b.title, b.author, b.category FROM loans l LEFT JOIN books b ON l.book_id = b.id";
+      "SELECT l.*, b.title, b.author, b.category, b.cover_url FROM loans l LEFT JOIN books b ON l.book_id = b.id";
 
     const params = [];
     const conditions = [];
@@ -157,7 +157,7 @@ router.post("/", async (req, res) => {
     : (await queryOne("SELECT last_insert_rowid() AS id")).id;
 
     const loan = await queryOne(
-      "SELECT l.*, b.title, b.author FROM loans l LEFT JOIN books b ON l.book_id = b.id WHERE l.id = ?",
+      "SELECT l.*, b.title, b.author, b.category, b.cover_url FROM loans l LEFT JOIN books b ON l.book_id = b.id WHERE l.id = ?",
       [insertId]
     );
 
@@ -229,7 +229,7 @@ router.patch("/:id", async (req, res) => {
     }
 
     const updated = await queryOne(
-      "SELECT l.*, b.title, b.author FROM loans l LEFT JOIN books b ON l.book_id = b.id WHERE l.id = ?",
+      "SELECT l.*, b.title, b.author, b.category, b.cover_url FROM loans l LEFT JOIN books b ON l.book_id = b.id WHERE l.id = ?",
       [req.params.id]
     );
 
@@ -275,7 +275,7 @@ router.patch("/:id/return", async (req, res) => {
     );
 
     const updated = await queryOne(
-      "SELECT l.*, b.title, b.author FROM loans l LEFT JOIN books b ON l.book_id = b.id WHERE l.id = ?",
+      "SELECT l.*, b.title, b.author, b.category, b.cover_url FROM loans l LEFT JOIN books b ON l.book_id = b.id WHERE l.id = ?",
       [req.params.id]
     );
 
