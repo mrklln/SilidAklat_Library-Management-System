@@ -186,7 +186,7 @@ export default function MemberDashboard() {
         </div>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-2 2xl:grid-cols-4">
         {quickActions.map((action) => (
           <QuickActionCard key={action.title} {...action} />
         ))}
