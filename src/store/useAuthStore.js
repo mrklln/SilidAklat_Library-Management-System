@@ -3,6 +3,10 @@ import { persist } from "zustand/middleware";
 import { authAPI, usersAPI } from "../api";
 import { setAuthToken } from "../api/client";
 
+
+export const isSuperAdmin = (user) =>
+  user?.email?.toLowerCase().trim() === "admin@library.com";
+
 export const useAuthStore = create(
   persist(
     (set, get) => ({
